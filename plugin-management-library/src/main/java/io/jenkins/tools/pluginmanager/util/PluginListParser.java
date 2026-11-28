@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 
 import static java.util.stream.Collectors.toList;
@@ -66,10 +68,10 @@ public class PluginListParser {
                 .collect(toList());
     }
 
-    private static final java.util.regex.Pattern COMMENT = java.util.regex.Pattern.compile("(?:^|\\s+)#");
+    private static final Pattern COMMENT = Pattern.compile("(?:^|\\s+)#");
 
     public static int pluginTextEnd(String line) {
-        java.util.regex.Matcher comment = COMMENT.matcher(line);
+        Matcher comment = COMMENT.matcher(line);
         return comment.find() ? comment.start() : line.length();
     }
 
