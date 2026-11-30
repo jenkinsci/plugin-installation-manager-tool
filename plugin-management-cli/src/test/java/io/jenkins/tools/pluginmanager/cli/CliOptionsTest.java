@@ -365,6 +365,16 @@ class CliOptionsTest {
     }
 
     @Test
+    void credentialsWithColonInPasswordTest() throws Exception {
+        parser.parseArgument("--credentials", "myhost:myuser:my:pass:word,myhost2:1234:myuser2:my:pass2");
+
+        Config cfg = options.setup();
+        assertThat(cfg.getCredentials()).containsExactly(
+                new Credentials("myuser", "my:pass:word", "myhost"),
+                new Credentials("myuser2", "my:pass2", "myhost2", 1234));
+    }
+
+    @Test
     void invalidCredentialsTest() {
         assertThatThrownBy(() -> parser.parseArgument("--credentials", "myhost:myuser,myhost2:1234:myuser2:mypass2"))
         .isInstanceOf(CmdLineException.class).hasMessageContaining("Require at least a value containing 2 colons but found \"myhost:myuser\". The value must adhere to the grammar \"<host>[:port]:<username>:<password>\"");

@@ -1,6 +1,7 @@
 package io.jenkins.tools.pluginmanager.cli;
 
 import io.jenkins.tools.pluginmanager.config.Credentials;
+import org.apache.commons.lang3.StringUtils;
 import org.kohsuke.args4j.CmdLineException;
 import org.kohsuke.args4j.CmdLineParser;
 import org.kohsuke.args4j.OptionDef;
@@ -15,19 +16,17 @@ public class CredentialsOptionHandler extends OneArgumentOptionHandler<Credentia
 
     @Override
     protected Credentials parse(String argument) throws CmdLineException {
-        final Credentials option;
         // extract the 4 pieces: username, password, host, port
-        final String[] parts = argument.split(":", 4);
+        final String[] withPort = argument.split(":", 4);
+        // the port is optional: without a number in its place, any further ':' is part of the password
+        if (withPort.length == 4 && StringUtils.isNumeric(withPort[1])) {
+            return new Credentials(withPort[2], withPort[3], withPort[0], Integer.parseInt(withPort[1]));
+        }
+        final String[] parts = argument.split(":", 3);
         if (parts.length < 3) {
             throw new CmdLineException(owner, Messages.INVALID_CREDENTIALS_VALUE, argument);
         }
-        if (parts.length == 3) {
-            option = new Credentials(parts[1], parts[2], parts[0]);
-        } else {
-            int port = Integer.parseInt(parts[1]);
-            option = new Credentials(parts[2], parts[3], parts[0], port);
-        }
-        return option;
+        return new Credentials(parts[1], parts[2], parts[0]);
     }
 
     @Override
