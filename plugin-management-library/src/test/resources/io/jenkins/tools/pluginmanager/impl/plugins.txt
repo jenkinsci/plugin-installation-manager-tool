@@ -7,7 +7,7 @@ cobertura:1.17
 code-coverage-api:4.99.0
 configuration-as-code:2151.va_012b_08f3cc4
 data-tables-api:1.13.8-4
-docker-commons:1.21
+docker-commons:477.v289085a_b_6896
 docker-workflow:1.29
 echarts-api:4.9.0-4
 email-ext:2.105
