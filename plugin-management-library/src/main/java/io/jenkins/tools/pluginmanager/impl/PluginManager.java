@@ -912,7 +912,9 @@ public class PluginManager implements Closeable {
      * @return the JSON
      */
     public JSONObject getJson(URL url, String cacheKey) {
-        JSONObject jsonObject = cm.retrieveFromCache(cacheKey);
+        // include the URL, so that a different update center does not get this entry
+        String cacheName = cacheKey + "-" + DigestUtils.sha256Hex(url.toString()).substring(0, 8);
+        JSONObject jsonObject = cm.retrieveFromCache(cacheName);
         if (jsonObject != null) {
             logVerbose("Returning cached value for: " + cacheKey);
             return jsonObject;
@@ -933,7 +935,7 @@ public class PluginManager implements Closeable {
             }
             String result = removePossibleWrapperText(response);
             JSONObject json = new JSONObject(result);
-            cm.addToCache(cacheKey, json);
+            cm.addToCache(cacheName, json);
             return json;
         } catch (IOException e) {
             throw new UpdateCenterInfoRetrievalException("Error getting update center json", e);
