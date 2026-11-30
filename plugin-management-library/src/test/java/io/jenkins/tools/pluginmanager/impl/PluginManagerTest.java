@@ -9,6 +9,7 @@ import io.jenkins.tools.pluginmanager.util.ManifestTools;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1263,6 +1264,21 @@ class PluginManagerTest {
         assertThatThrownBy(() -> pm.getJson(new File("does/not/exist").toURI().toURL(), "update-center"))
                 .isInstanceOf(UpdateCenterInfoRetrievalException.class)
                 .hasMessage("Error getting update center json");
+    }
+
+    @Test
+    void getJsonDoesNotReuseTheCacheOfAnotherUrl() throws IOException {
+        File first = new File(folder, "first.json");
+        File second = new File(folder, "second.json");
+        FileUtils.writeStringToFile(first, "{\"source\": \"first\"}", StandardCharsets.UTF_8);
+        FileUtils.writeStringToFile(second, "{\"source\": \"second\"}", StandardCharsets.UTF_8);
+
+        assertThat(pm.getJson(first.toURI().toURL(), "update-center").getString("source")).isEqualTo("first");
+        assertThat(pm.getJson(second.toURI().toURL(), "update-center").getString("source")).isEqualTo("second");
+
+        // the same URL is still answered from the cache
+        FileUtils.writeStringToFile(first, "{\"source\": \"changed\"}", StandardCharsets.UTF_8);
+        assertThat(pm.getJson(first.toURI().toURL(), "update-center").getString("source")).isEqualTo("first");
     }
 
     @Test
