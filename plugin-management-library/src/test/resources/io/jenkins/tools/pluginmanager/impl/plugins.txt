@@ -9,7 +9,7 @@ configuration-as-code:2151.va_012b_08f3cc4
 data-tables-api:2.3.8-1647.vb_492e141cc87
 docker-commons:1.21
 docker-workflow:1.29
-echarts-api:4.9.0-4
+echarts-api:6.1.0-1321.v86c4c5114494
 email-ext:2.105
 extended-read-permission:3.2
 favorite:2.275.v84e8229f6164
