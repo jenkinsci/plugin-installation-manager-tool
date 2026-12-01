@@ -52,6 +52,17 @@ class CliOptionsTest {
                         "  # another source", "custom:latest:https://example.org/custom.hpi#release", "# end");
     }
 
+    @Test
+    void txtUpdatesIgnoreByteOrderMark() throws Exception {
+        File input = new File(temporaryFolder, "plugins.txt");
+        FileUtils.writeStringToFile(input, "﻿# mail plugins\nmailer:1\n", UTF_8);
+        parser.parseArgument("-f", input.getPath(), "--available-updates", "--output", "txt");
+        List<Plugin> updates = new ArrayList<>(options.setup().getPlugins());
+        updates.set(0, new Plugin("mailer", "2", null, null));
+        assertThat(options.formatTxtUpdates(updates).lines().collect(java.util.stream.Collectors.toList()))
+                .containsExactly("# mail plugins", "mailer:2");
+    }
+
     @BeforeEach
     void createParser() {
         options = new CliOptions();

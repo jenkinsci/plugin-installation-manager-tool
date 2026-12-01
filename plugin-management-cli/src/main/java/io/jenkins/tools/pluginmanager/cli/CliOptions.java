@@ -316,7 +316,7 @@ class CliOptions {
             } else if (isFileExtension(pluginFile, "txt")) {
                 if (isShowAvailableUpdates() && outputFormat == OutputFormat.TXT) {
                     try {
-                        txtUpdateLines = Files.readAllLines(pluginFile.toPath());
+                        txtUpdateLines = PluginListParser.readTxtLines(pluginFile.toPath());
                     } catch (IOException e) {
                         throw new PluginInputException("Unable to open " + pluginFile, e);
                     }
