@@ -18,8 +18,8 @@ public class CredentialsOptionHandler extends OneArgumentOptionHandler<Credentia
     protected Credentials parse(String argument) throws CmdLineException {
         // extract the 4 pieces: username, password, host, port
         final String[] withPort = argument.split(":", 4);
-        // the port is optional: without a number in its place, any further ':' is part of the password
-        if (withPort.length == 4 && StringUtils.isNumeric(withPort[1])) {
+        // the port is optional: without a number (or -1, any port) in its place, any further ':' is part of the password
+        if (withPort.length == 4 && (StringUtils.isNumeric(withPort[1]) || "-1".equals(withPort[1]))) {
             return new Credentials(withPort[2], withPort[3], withPort[0], Integer.parseInt(withPort[1]));
         }
         final String[] parts = argument.split(":", 3);
