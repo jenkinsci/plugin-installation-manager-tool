@@ -38,11 +38,7 @@ public class CacheManager {
     void createCache() {
         if (!Files.exists(cache)) {
             try {
-                Path parent = cache.getParent();
-                if (parent != null && !Files.exists(parent)) {
-                    Files.createDirectory(parent);
-                }
-                Files.createDirectory(cache);
+                Files.createDirectories(cache);
                 logOutput.printVerboseMessage("Created cache at: " + cache);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
