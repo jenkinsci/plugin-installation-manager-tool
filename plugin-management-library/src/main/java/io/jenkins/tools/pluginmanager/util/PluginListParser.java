@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -54,10 +55,25 @@ public class PluginListParser {
             return new ArrayList<>();
         }
         try {
-            return parsePluginTxtLines(Files.readAllLines(pluginTxtFile.toPath(), StandardCharsets.UTF_8));
+            return parsePluginTxtLines(readTxtLines(pluginTxtFile.toPath()));
         } catch (IOException e) {
             throw new PluginInputException("Unable to open " + pluginTxtFile, e);
         }
+    }
+
+    /**
+     * Reads the lines of a plugins txt file. A byte order mark, which some editors write, is not part of the first line.
+     *
+     * @param pluginTxtFile text file to read
+     * @return lines of the file
+     * @throws IOException if the file cannot be read as UTF-8
+     */
+    public static List<String> readTxtLines(Path pluginTxtFile) throws IOException {
+        List<String> lines = new ArrayList<>(Files.readAllLines(pluginTxtFile, StandardCharsets.UTF_8));
+        if (!lines.isEmpty() && lines.get(0).startsWith("﻿")) {
+            lines.set(0, lines.get(0).substring(1));
+        }
+        return lines;
     }
 
     public List<Plugin> parsePluginTxtLines(List<String> lines) {

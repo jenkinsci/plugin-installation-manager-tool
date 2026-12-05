@@ -3,11 +3,15 @@ package io.jenkins.tools.pluginmanager.util;
 import io.jenkins.tools.pluginmanager.config.PluginInputException;
 import io.jenkins.tools.pluginmanager.impl.Plugin;
 import java.io.File;
+import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -99,6 +103,15 @@ class PluginListParserTest {
         }
 
         assertThat(pluginInfo).containsExactlyInAnyOrder(expectedPluginInfo);
+    }
+
+    @Test
+    void parsePluginTxtFileIgnoresByteOrderMark(@TempDir Path dir) throws IOException {
+        Path file = Files.writeString(dir.resolve("plugins.txt"), "﻿# build tools\ngit:5.0\n");
+
+        assertThat(pluginList.parsePluginTxtFile(file.toFile()))
+                .extracting(Plugin::toString)
+                .containsExactly(new Plugin("git", "5.0", null, null).toString());
     }
 
 
