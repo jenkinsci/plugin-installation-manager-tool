@@ -27,6 +27,8 @@ Download the latest jenkins-plugin-manager jar [from here](https://github.com/je
 java -jar jenkins-plugin-manager-*.jar --war /your/path/to/jenkins.war --plugin-download-directory /your/path/to/plugins/ --plugin-file /your/path/to/plugins.txt --plugins delivery-pipeline-plugin:1.3.2 deployit-plugin
 ```
 
+For automated installations, new releases also publish a versionless [JAR](https://github.com/jenkinsci/plugin-installation-manager-tool/releases/latest/download/jenkins-plugin-manager.jar) and [SHA-256 checksum](https://github.com/jenkinsci/plugin-installation-manager-tool/releases/latest/download/jenkins-plugin-manager.jar.sha256). These URLs point to the latest release without requiring its version number. Use `jenkins-plugin-manager.jar` in place of `jenkins-plugin-manager-*.jar` in the command above. Versioned release assets remain available.
+
 Alternatively, build and run the plugin manager yourself from source:
 
 ```bash
