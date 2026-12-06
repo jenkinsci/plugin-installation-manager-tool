@@ -106,6 +106,18 @@ class CacheManagerTest {
     }
 
     @Test
+    void createsMissingAncestorDirectoriesForCache() {
+        Path nestedCache = folder.toPath().resolve("a").resolve("b").resolve("cache");
+        CacheManager manager = new CacheManager(nestedCache, new LogOutput(!VERBOSE));
+
+        manager.createCache();
+        manager.addToCache("the-cache-key", new JSONObject().put("value", 123));
+
+        assertThat(manager.retrieveFromCache("the-cache-key").toMap())
+                .isEqualTo(singletonMap("value", 123));
+    }
+
+    @Test
     void infoAboutAnExpiredCacheEntryIsWrittenToSystemErr() throws Exception {
         CacheManager managerWithExpiredEntries = cacheManagerWithExpiredEntries();
 
