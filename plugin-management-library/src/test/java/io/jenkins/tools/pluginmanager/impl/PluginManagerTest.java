@@ -54,6 +54,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -120,6 +121,124 @@ class PluginManagerTest {
         doNothing().when(pluginManagerSpy).downloadPlugins(anyList());
 
         pluginManagerSpy.start();
+    }
+
+    @Test
+    void startResolvesPluginIdRegardlessOfCase() {
+        Plugin requested = new Plugin("WORKFLOW-API", "2.22", null, null);
+        Config config = Config.builder()
+                .withPluginDir(new File(folder, "plugins"))
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPlugins(new ArrayList<>(singletonList(requested)))
+                .build();
+
+        PluginManager pluginManagerSpy = spy(new PluginManager(config));
+        pluginManagerSpy.setLatestUcPlugins(new JSONObject().put("workflow-api", new JSONObject().put("version", "2.40")));
+
+        doReturn(new VersionNumber("2.182")).when(pluginManagerSpy).getJenkinsVersionFromWar();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).getSecurityWarnings();
+        doNothing().when(pluginManagerSpy).showAllSecurityWarnings();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).bundledPlugins();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).installedPlugins();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).findPluginsAndDependencies(anyList(), anyList());
+        doReturn(new ArrayList<>()).when(pluginManagerSpy).findPluginsToDownload(anyMap());
+        doReturn(new HashMap<>()).when(pluginManagerSpy).findEffectivePlugins(anyList());
+        doNothing().when(pluginManagerSpy).listPlugins();
+        doNothing().when(pluginManagerSpy).showSpecificSecurityWarnings(anyList());
+        doNothing().when(pluginManagerSpy).checkVersionCompatibility(any(), anyList(), anyList());
+
+        pluginManagerSpy.start(false);
+
+        verify(pluginManagerSpy).findPluginsAndDependencies(eq(singletonList(new Plugin("workflow-api", "2.22", null, null))), anyList());
+    }
+
+    @Test
+    void startWithoutDownloadDoesNotFetchExperimentalUpdateCenterToResolvePluginId() {
+        Plugin requested = new Plugin("HELP-EDITOR", "0.1-beta-1", null, null);
+        Config config = Config.builder()
+                .withPluginDir(new File(folder, "plugins"))
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPlugins(new ArrayList<>(singletonList(requested)))
+                .build();
+
+        PluginManager pluginManagerSpy = spy(new PluginManager(config));
+        pluginManagerSpy.setLatestUcPlugins(new JSONObject().put("git", new JSONObject()));
+
+        doReturn(new JSONObject().put("plugins", new JSONObject().put("help-editor", new JSONObject())))
+                .when(pluginManagerSpy).getJson(any(URL.class), any());
+        doReturn(new VersionNumber("2.182")).when(pluginManagerSpy).getJenkinsVersionFromWar();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).getSecurityWarnings();
+        doNothing().when(pluginManagerSpy).showAllSecurityWarnings();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).bundledPlugins();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).installedPlugins();
+        doReturn(new HashMap<>()).when(pluginManagerSpy).findPluginsAndDependencies(anyList(), anyList());
+        doReturn(new ArrayList<>()).when(pluginManagerSpy).findPluginsToDownload(anyMap());
+        doReturn(new HashMap<>()).when(pluginManagerSpy).findEffectivePlugins(anyList());
+        doNothing().when(pluginManagerSpy).listPlugins();
+        doNothing().when(pluginManagerSpy).showSpecificSecurityWarnings(anyList());
+        doNothing().when(pluginManagerSpy).checkVersionCompatibility(any(), anyList(), anyList());
+
+        pluginManagerSpy.start(false);
+
+        verify(pluginManagerSpy, never()).getJson(any(URL.class), any());
+        assertThat(requested.getName()).isEqualTo("HELP-EDITOR");
+    }
+
+    @Test
+    void resolvePluginIdsIgnoresCase() {
+        pm.setLatestUcPlugins(new JSONObject()
+                .put("git", new JSONObject())
+                .put("workflow-api", new JSONObject())
+                .put("Ambiguous", new JSONObject())
+                .put("ambiguous", new JSONObject()));
+        Plugin upperCase = new Plugin("GIT", "4.0", null, null);
+        Plugin mixedCase = new Plugin("Workflow-API", "latest", null, null);
+        Plugin exact = new Plugin("git", "4.0", null, null);
+        Plugin unknown = new Plugin("Unknown-Plugin", "1.0", null, null);
+        Plugin ambiguous = new Plugin("AMBIGUOUS", "1.0", null, null);
+        Plugin withUrl = new Plugin("GIT", "4.0", "https://example.com/git.hpi", null);
+        Plugin withGroupId = new Plugin("GIT", "4.0-rc1.abc", null, "org.jenkins-ci.plugins");
+
+        pm.resolvePluginIds(Arrays.asList(upperCase, mixedCase, exact, unknown, ambiguous, withUrl, withGroupId));
+
+        assertThat(upperCase.getName()).isEqualTo("git");
+        assertThat(mixedCase.getName()).isEqualTo("workflow-api");
+        assertThat(exact.getName()).isEqualTo("git");
+        assertThat(unknown.getName()).isEqualTo("Unknown-Plugin");
+        assertThat(ambiguous.getName()).isEqualTo("AMBIGUOUS");
+        assertThat(withUrl.getName()).isEqualTo("GIT");
+        assertThat(withGroupId.getName()).isEqualTo("GIT");
+    }
+
+    @Test
+    void resolvePluginIdsUsesExperimentalUpdateCenter() {
+        pm.setLatestUcPlugins(new JSONObject().put("git", new JSONObject()));
+        pm.setExperimentalPlugins(new JSONObject()
+                .put("GIT", new JSONObject())
+                .put("help-editor", new JSONObject())
+                .put("Beta-Only", new JSONObject())
+                .put("beta-only", new JSONObject()));
+        Plugin inBoth = new Plugin("Git", "4.0-beta-1", null, null);
+        Plugin experimentalOnly = new Plugin("HELP-EDITOR", "experimental", null, null);
+        Plugin ambiguous = new Plugin("BETA-ONLY", "1.0-beta-1", null, null);
+
+        pm.resolvePluginIds(Arrays.asList(inBoth, experimentalOnly, ambiguous));
+
+        assertThat(inBoth.getName()).isEqualTo("git");
+        assertThat(experimentalOnly.getName()).isEqualTo("help-editor");
+        assertThat(ambiguous.getName()).isEqualTo("BETA-ONLY");
+    }
+
+    @Test
+    void resolvePluginIdsUsesNewUpdateCenterData() {
+        pm.setLatestUcPlugins(new JSONObject().put("git", new JSONObject()));
+        pm.resolvePluginIds(singletonList(new Plugin("GIT", "4.0", null, null)));
+        pm.setLatestUcPlugins(new JSONObject().put("mailer", new JSONObject()));
+        Plugin requested = new Plugin("MAILER", "1.0", null, null);
+
+        pm.resolvePluginIds(singletonList(requested));
+
+        assertThat(requested.getName()).isEqualTo("mailer");
     }
 
     @Test
