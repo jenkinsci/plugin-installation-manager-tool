@@ -306,9 +306,43 @@ public class PluginManager implements Closeable {
                         "Installed version (%s) of %s is less than minimum required version of %s, bundled " +
                                 "plugin will be upgraded", installedVersion, pluginName, plugin.getVersion()));
                 pluginsToDownload.add(plugin);
+            } else if (isPinnedDowngrade(plugin)) {
+                logVerbose(String.format(
+                        "Installed version (%s) of %s is newer than the requested version %s, plugin will be downgraded",
+                        installedPluginVersions.get(pluginName).getVersion(), pluginName, plugin.getVersion()));
+                pluginsToDownload.add(plugin);
             }
         }
         return pluginsToDownload;
+    }
+
+    /**
+     * Checks whether the user explicitly requested this exact plugin version from the update center.
+     * Plugins requested as latest or experimental, from a URL or from the incrementals repository,
+     * and dependencies that were not requested directly, are not pinned.
+     *
+     * @param plugin plugin to check
+     * @return {@code true} if the plugin is an explicitly pinned version
+     */
+    private boolean isPinned(Plugin plugin) {
+        List<Plugin> requestedPlugins = cfg.getPlugins();
+        if (requestedPlugins == null || plugin.isLatest() || plugin.isExperimental()
+                || plugin.getUrl() != null || plugin.getGroupId() != null) {
+            return false;
+        }
+        return requestedPlugins.stream().anyMatch(plugin::equals);
+    }
+
+    /**
+     * Checks whether the user pinned the plugin to a version older than the one in the plugin directory.
+     *
+     * @param plugin plugin to check
+     * @return {@code true} if the installed plugin should be replaced by the older pinned version
+     */
+    private boolean isPinnedDowngrade(Plugin plugin) {
+        Plugin installedPlugin = installedPluginVersions.get(plugin.getName());
+        return installedPlugin != null && installedPlugin.getVersion().isNewerThan(plugin.getVersion())
+                && isPinned(plugin);
     }
 
     /**
@@ -321,12 +355,20 @@ public class PluginManager implements Closeable {
      */
     public Map<String, Plugin> findEffectivePlugins(List<Plugin> pluginsToBeDownloaded) {
         Map<String, Plugin> effectivePlugins = new HashMap<>();
+        // a pinned downgrade replaces the newer installed version in the plugin directory, which also takes
+        // precedence over the bundled version, so neither of them must win here
+        Map<String, Plugin> installedPlugins = new HashMap<>(installedPluginVersions);
+        Map<String, Plugin> bundledPlugins = new HashMap<>(bundledPluginVersions);
         for (Plugin plugin : pluginsToBeDownloaded) {
             effectivePlugins.put(plugin.getName(), plugin);
+            if (isPinnedDowngrade(plugin)) {
+                installedPlugins.remove(plugin.getName());
+                bundledPlugins.remove(plugin.getName());
+            }
         }
 
-        sortEffectivePlugins(effectivePlugins, installedPluginVersions);
-        sortEffectivePlugins(effectivePlugins, bundledPluginVersions);
+        sortEffectivePlugins(effectivePlugins, installedPlugins);
+        sortEffectivePlugins(effectivePlugins, bundledPlugins);
         return effectivePlugins;
     }
 

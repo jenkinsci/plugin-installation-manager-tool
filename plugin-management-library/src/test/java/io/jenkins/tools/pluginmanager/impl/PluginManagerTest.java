@@ -1322,6 +1322,71 @@ class PluginManagerTest {
     }
 
     @Test
+    void findPluginsToDownloadDowngradesPinnedPluginTest() {
+        Plugin pinned = new Plugin("git", "1.0.0", null, null);
+        Plugin latest = new Plugin("credentials", "latest", null, null);
+        latest.setVersion(new VersionNumber("2.1.14"));
+        Plugin incremental = new Plugin("structs", "1.17-rc1.abc", null, "org.jenkins-ci.plugins");
+        Plugin dependency = new Plugin("ssh-credentials", "1.13", null, null);
+        PluginManager pluginManager = new PluginManager(Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(new File(folder, "plugins"))
+                .withCachePath(newFolder(folder, "pinned").toPath())
+                .withPlugins(Arrays.asList(pinned, latest, incremental))
+                .build());
+
+        Map<String, Plugin> installedPlugins = new HashMap<>();
+        installedPlugins.put("git", new Plugin("git", "1.1.1", null, null));
+        installedPlugins.put("credentials", new Plugin("credentials", "2.2.0", null, null));
+        installedPlugins.put("structs", new Plugin("structs", "1.18", null, null));
+        installedPlugins.put("ssh-credentials", new Plugin("ssh-credentials", "1.14", null, null));
+        pluginManager.setInstalledPluginVersions(installedPlugins);
+        pluginManager.setBundledPluginVersions(new HashMap<>());
+
+        Map<String, Plugin> requestedPlugins = new HashMap<>();
+        for (Plugin plugin : Arrays.asList(pinned, latest, incremental, dependency)) {
+            requestedPlugins.put(plugin.getName(), plugin);
+        }
+
+        List<Plugin> pluginsToDownload = pluginManager.findPluginsToDownload(requestedPlugins);
+        assertThat(pluginsToDownload).containsExactly(pinned);
+
+        Map<String, Plugin> effectivePlugins = pluginManager.findEffectivePlugins(pluginsToDownload);
+        assertAll(
+                () -> assertThat(effectivePlugins.get("git").getVersion()).hasToString("1.0.0"),
+                () -> assertThat(effectivePlugins.get("credentials").getVersion()).hasToString("2.2.0"),
+                () -> assertThat(effectivePlugins.get("structs").getVersion()).hasToString("1.18"),
+                () -> assertThat(effectivePlugins.get("ssh-credentials").getVersion()).hasToString("1.14")
+        );
+    }
+
+    @Test
+    void findEffectivePluginsKeepsPinnedDowngradeOverBundledTest() {
+        Plugin pinned = new Plugin("git", "1.0", null, null);
+        PluginManager pluginManager = new PluginManager(Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(new File(folder, "plugins"))
+                .withCachePath(newFolder(folder, "pinned-bundled").toPath())
+                .withPlugins(singletonList(pinned))
+                .build());
+
+        Map<String, Plugin> installedPlugins = new HashMap<>();
+        installedPlugins.put("git", new Plugin("git", "1.2", null, null));
+        Map<String, Plugin> bundledPlugins = new HashMap<>();
+        bundledPlugins.put("git", new Plugin("git", "1.1", null, null));
+        pluginManager.setInstalledPluginVersions(installedPlugins);
+        pluginManager.setBundledPluginVersions(bundledPlugins);
+
+        Map<String, Plugin> requestedPlugins = new HashMap<>();
+        requestedPlugins.put("git", pinned);
+
+        List<Plugin> pluginsToDownload = pluginManager.findPluginsToDownload(requestedPlugins);
+        assertThat(pluginsToDownload).containsExactly(pinned);
+        assertThat(pluginManager.findEffectivePlugins(pluginsToDownload).get("git").getVersion())
+                .hasToString("1.0");
+    }
+
+    @Test
     void getPluginVersionTest() {
         URL jpiURL = this.getClass().getResource("/delivery-pipeline-plugin.jpi");
         File testJpi = new File(jpiURL.getFile());

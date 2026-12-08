@@ -244,6 +244,8 @@ When using `--latest` you may run into a scenario where the jenkins update mirro
 
 The version-pinning behavior of this plugin installer has changed compared to the previous Jenkins plugin installer. By default, `--latest` option defaults to `true`, which means that even if you pass a list of pinned versions, these may fail to be installed correctly if they or some other dependency has a newer latest version available. In order to use *only* pinned versions of plugins, you must pass `--latest=false`. **NOTE:** When a new dependency is added to a plugin, it won’t get updated until you notice that it’s missing from your plugin list. (Details here: https://github.com/jenkinsci/plugin-installation-manager-tool/issues/250)
 
+If you request a specific version of a plugin and the plugin directory already has a newer version, the requested version replaces it, so you can roll back a plugin by pinning an older version. This only applies to plugins you request yourself with an exact version. Dependencies, and plugins requested as `latest`, `experimental`, from incrementals or from a URL, are never downgraded.
+
 ## Contributions
 Thanks to all our contributors! Check out our [CONTRIBUTING](CONTRIBUTING.md) file to learn how to get started with issues.
 
