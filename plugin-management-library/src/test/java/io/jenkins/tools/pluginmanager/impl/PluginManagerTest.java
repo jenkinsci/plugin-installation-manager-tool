@@ -1322,6 +1322,70 @@ class PluginManagerTest {
     }
 
     @Test
+    void findPluginsToDownloadVerboseLogsExistingPluginsTest() throws Exception {
+        Config verboseConfig = Config.builder()
+                .withJenkinsWar("")
+                .withIsVerbose(true)
+                .build();
+        PluginManager verbosePm = new PluginManager(verboseConfig);
+
+        Map<String, Plugin> requestedPlugins = new HashMap<>();
+        requestedPlugins.put("git", new Plugin("git", "1.0.0", null, null));
+        requestedPlugins.put("structs", new Plugin("structs", "1.18", null, null));
+        requestedPlugins.put("credentials", new Plugin("credentials", "2.1.14", null, null));
+        requestedPlugins.put("ant", new Plugin("ant", "1.10", null, null));
+        requestedPlugins.put("matrix-auth", new Plugin("matrix-auth", "3.0", null, null));
+
+        Map<String, Plugin> installedPlugins = new HashMap<>();
+        installedPlugins.put("git", new Plugin("git", "1.1.1", null, null));
+        installedPlugins.put("credentials", new Plugin("credentials", "2.0.0", null, null));
+        installedPlugins.put("ant", new Plugin("ant", "1.9", null, null));
+
+        Map<String, Plugin> bundledPlugins = new HashMap<>();
+        bundledPlugins.put("structs", new Plugin("structs", "1.20", null, null));
+        bundledPlugins.put("credentials", new Plugin("credentials", "2.1.15", null, null));
+        bundledPlugins.put("matrix-auth", new Plugin("matrix-auth", "2.6", null, null));
+
+        verbosePm.setInstalledPluginVersions(installedPlugins);
+        verbosePm.setBundledPluginVersions(bundledPlugins);
+
+        List<Plugin> toDownload = new ArrayList<>();
+        String stderr = tapSystemErrNormalized(() -> toDownload.addAll(verbosePm.findPluginsToDownload(requestedPlugins)));
+
+        assertThat(toDownload).containsExactlyInAnyOrder(
+                new Plugin("ant", "1.10", null, null),
+                new Plugin("matrix-auth", "3.0", null, null));
+        assertThat(stderr)
+                .contains("Plugin git 1.1.1 is already installed (minimum required version 1.0.0), skipping")
+                .contains("Plugin structs 1.20 is already bundled (minimum required version 1.18), skipping")
+                .contains("Plugin credentials 2.1.15 is already bundled (minimum required version 2.1.14), skipping")
+                .contains("Installed version (1.9) of ant is less than minimum required version of 1.10, installed plugin will be upgraded")
+                .contains("Bundled version (2.6) of matrix-auth is less than minimum required version of 3.0, bundled plugin will be upgraded");
+    }
+
+    @Test
+    void findPluginsToDownloadNonVerboseRemainsQuietForExistingPluginsTest() throws Exception {
+        Map<String, Plugin> requestedPlugins = new HashMap<>();
+        requestedPlugins.put("git", new Plugin("git", "1.0.0", null, null));
+        requestedPlugins.put("structs", new Plugin("structs", "1.18", null, null));
+
+        Map<String, Plugin> installedPlugins = new HashMap<>();
+        installedPlugins.put("git", new Plugin("git", "1.1.1", null, null));
+
+        Map<String, Plugin> bundledPlugins = new HashMap<>();
+        bundledPlugins.put("structs", new Plugin("structs", "1.20", null, null));
+
+        pm.setInstalledPluginVersions(installedPlugins);
+        pm.setBundledPluginVersions(bundledPlugins);
+
+        List<Plugin> toDownload = new ArrayList<>();
+        String stderr = tapSystemErrNormalized(() -> toDownload.addAll(pm.findPluginsToDownload(requestedPlugins)));
+
+        assertThat(toDownload).isEmpty();
+        assertThat(stderr).isEmpty();
+    }
+
+    @Test
     void getPluginVersionTest() {
         URL jpiURL = this.getClass().getResource("/delivery-pipeline-plugin.jpi");
         File testJpi = new File(jpiURL.getFile());
