@@ -1106,20 +1106,7 @@ public class PluginManager implements Closeable {
                 logVerbose("\n" + plugin.getName() + " has no dependencies");
                 return dependentPlugins;
             }
-            String[] dependencies = dependencyString.split(",");
-
-            for (String dependency : dependencies) {
-                String[] pluginInfo = dependency
-                        .replace(";resolution:=optional", "")
-                        .split(":");
-                String pluginName = pluginInfo[0];
-                String pluginVersion = pluginInfo[1];
-                Plugin dependentPlugin = new Plugin(pluginName, pluginVersion, null, null);
-                dependentPlugin.setOptional(dependency.contains("resolution:=optional"));
-
-                dependentPlugins.add(dependentPlugin);
-                dependentPlugin.setParent(plugin);
-            }
+            dependentPlugins.addAll(parseDependencyString(dependencyString, plugin, plugin.getName()));
             logVerbose(dependentPlugins.isEmpty() ? String.format("%n%s has no dependencies", plugin.getName()) :
                     String.format("%n%s depends on: %n", plugin.getName()) +
                             dependentPlugins.stream()
@@ -1737,6 +1724,12 @@ public class PluginManager implements Closeable {
             logVerbose("Unable to read dependencies from " + file.getName());
             return Collections.emptyList();
         }
+        return parseDependencyString(dependencyString, parent, file.getName());
+    }
+
+    @NonNull
+    List<Plugin> parseDependencyString(
+            @CheckForNull String dependencyString, @CheckForNull Plugin parent, @NonNull String sourceName) {
         if (StringUtils.isEmpty(dependencyString)) {
             return Collections.emptyList();
         }
@@ -1769,7 +1762,7 @@ public class PluginManager implements Closeable {
                     dependentPlugin.setParent(parent);
                 }
             } catch (RuntimeException e) {
-                logVerbose("Unable to parse dependency token '" + dependency + "' from " + file.getName());
+                logVerbose("Unable to parse dependency token '" + dependency + "' from " + sourceName);
             }
         }
         return dependentPlugins;
