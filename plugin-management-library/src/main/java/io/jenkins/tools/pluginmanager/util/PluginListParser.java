@@ -107,6 +107,9 @@ public class PluginListParser {
                     return pluginsFromYaml;
                 }
                 Plugins plugins = MAPPER.readValue(pluginYamlFile, Plugins.class);
+                if (plugins == null || plugins.getPlugins() == null) {
+                    return pluginsFromYaml;
+                }
                 for (PluginInfo pluginInfo : plugins.getPlugins()) {
                     String name = pluginInfo.getArtifactId();
                     if (StringUtils.isEmpty(name)) {

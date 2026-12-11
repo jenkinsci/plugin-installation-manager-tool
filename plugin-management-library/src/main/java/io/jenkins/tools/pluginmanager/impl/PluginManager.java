@@ -285,32 +285,53 @@ public class PluginManager implements Closeable {
         for (Map.Entry<String, Plugin> requestedPlugin : requestedPlugins.entrySet()) {
             String pluginName = requestedPlugin.getKey();
             Plugin plugin = requestedPlugin.getValue();
-            VersionNumber installedVersion = null;
-            if (installedPluginVersions.containsKey(pluginName)) {
-                installedVersion = installedPluginVersions.get(pluginName).getVersion();
-            } else if (bundledPluginVersions.containsKey(pluginName)) {
-                installedVersion = bundledPluginVersions.get(pluginName).getVersion();
-            } else if (bundledPluginVersions.containsKey(pluginName) &&
-                    installedPluginVersions.containsKey(pluginName)) {
-                installedVersion = bundledPluginVersions.get(pluginName).getVersion().
-                        isNewerThan(installedPluginVersions.get(pluginName).getVersion()) ?
-                        bundledPluginVersions.get(pluginName).getVersion() :
-                        installedPluginVersions.get(pluginName).getVersion();
+            Plugin installedPlugin = installedPluginVersions.get(pluginName);
+            Plugin bundledPlugin = bundledPluginVersions.get(pluginName);
+            VersionNumber installedVersion = installedPlugin != null ? installedPlugin.getVersion() : null;
+            VersionNumber bundledVersion = bundledPlugin != null ? bundledPlugin.getVersion() : null;
+
+            boolean isBundled = false;
+            VersionNumber existingVersion;
+            if (installedVersion != null && bundledVersion != null) {
+                if (bundledVersion.isNewerThan(installedVersion)) {
+                    existingVersion = bundledVersion;
+                    isBundled = true;
+                } else {
+                    existingVersion = installedVersion;
+                }
+            } else if (bundledVersion != null) {
+                existingVersion = bundledVersion;
+                isBundled = true;
+            } else {
+                existingVersion = installedVersion;
             }
-            if (installedVersion == null) {
+
+            if (existingVersion == null) {
                 logVerbose(String.format(
                         "Will install new plugin %s %s", pluginName, plugin.getVersion()));
                 pluginsToDownload.add(plugin);
-            } else if (installedVersion.isOlderThan(plugin.getVersion())) {
+            } else if (existingVersion.isOlderThan(plugin.getVersion())) {
                 logVerbose(String.format(
-                        "Installed version (%s) of %s is less than minimum required version of %s, bundled " +
-                                "plugin will be upgraded", installedVersion, pluginName, plugin.getVersion()));
+                        "%s version (%s) of %s is less than minimum required version of %s, " +
+                                "%s plugin will be upgraded",
+                        isBundled ? "Bundled" : "Installed",
+                        existingVersion,
+                        pluginName,
+                        plugin.getVersion(),
+                        isBundled ? "bundled" : "installed"));
                 pluginsToDownload.add(plugin);
             } else if (isPinnedDowngrade(plugin)) {
                 logVerbose(String.format(
                         "Installed version (%s) of %s is newer than the requested version %s, plugin will be downgraded",
-                        installedPluginVersions.get(pluginName).getVersion(), pluginName, plugin.getVersion()));
+                        installedVersion, pluginName, plugin.getVersion()));
                 pluginsToDownload.add(plugin);
+            } else {
+                logVerbose(String.format(
+                        "Plugin %s %s is already %s (minimum required version %s), skipping",
+                        pluginName,
+                        existingVersion,
+                        isBundled ? "bundled" : "installed",
+                        plugin.getVersion()));
             }
         }
         return pluginsToDownload;

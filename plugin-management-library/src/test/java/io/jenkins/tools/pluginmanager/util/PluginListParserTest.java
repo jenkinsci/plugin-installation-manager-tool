@@ -5,6 +5,7 @@ import io.jenkins.tools.pluginmanager.impl.Plugin;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -168,6 +169,18 @@ class PluginListParserTest {
     void yamlWithOnlyCommentsHasNoPlugins() throws URISyntaxException {
         File pluginYmlFile = new File(this.getClass().getResource("PluginListParserTest/onlycomments.yaml").toURI());
         assertThat(pluginList.parsePluginYamlFile(pluginYmlFile)).isEmpty();
+    }
+
+    @Test
+    void parsePluginYamlFileWithCommentedOutPluginsReturnsEmptyList(@TempDir Path tempDir) throws IOException {
+        Path commentedFile = tempDir.resolve("plugins.yaml");
+        Files.writeString(commentedFile, "plugins:\n#  - artifactId: git\n", StandardCharsets.UTF_8);
+
+        Path emptyMappingFile = tempDir.resolve("empty-mapping.yaml");
+        Files.writeString(emptyMappingFile, "{}\n", StandardCharsets.UTF_8);
+
+        assertThat(pluginList.parsePluginYamlFile(commentedFile.toFile())).isEmpty();
+        assertThat(pluginList.parsePluginYamlFile(emptyMappingFile.toFile())).isEmpty();
     }
 
     @Test
