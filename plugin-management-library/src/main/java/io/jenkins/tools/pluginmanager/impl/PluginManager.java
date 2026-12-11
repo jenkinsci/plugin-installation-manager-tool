@@ -48,6 +48,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Queue;
@@ -118,6 +119,10 @@ public class PluginManager implements Closeable {
     private UpdateCenterInfoRetrievalException pluginInfoFailure;
     private JSONObject latestPlugins;
     private JSONObject experimentalPlugins;
+    // lower case plugin ID to Update Center plugin ID, built on demand from the sources below
+    private Map<String, String> pluginIdsByLowerCase;
+    private JSONObject latestPluginIdsSource;
+    private JSONObject experimentalPluginIdsSource;
     private final boolean verbose;
     private final boolean useLatestSpecified;
     private final boolean useLatestAll;
@@ -236,6 +241,7 @@ public class PluginManager implements Closeable {
         showAllSecurityWarnings();
         bundledPluginVersions = bundledPlugins();
         installedPluginVersions = installedPlugins();
+        resolvePluginIds(cfg.getPlugins());
         List<Exception> exceptions = new ArrayList<>();
         allPluginsAndDependencies = findPluginsAndDependencies(cfg.getPlugins(), exceptions);
         pluginsToBeDownloaded = findPluginsToDownload(allPluginsAndDependencies);
@@ -566,6 +572,14 @@ public class PluginManager implements Closeable {
      * @return latest plugin versions
      */
     public List<Plugin> getLatestVersionsOfPlugins(List<Plugin> plugins) {
+        if (latestPlugins != null) {
+            // beta versions are looked up in the experimental update center, so load it before resolving IDs
+            if (plugins.stream().anyMatch(plugin -> plugin.getUrl() == null && plugin.getGroupId() == null
+                    && isBeta(plugin.getVersion().toString()))) {
+                resolveExperimentalUcIfRequired();
+            }
+            resolvePluginIds(plugins);
+        }
         return plugins.stream()
                 .map(plugin -> {
                     String pluginVersion = plugin.getVersion().toString();
@@ -590,6 +604,57 @@ public class PluginManager implements Closeable {
                     return plugin;
                 })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Renames each requested plugin whose ID matches an Update Center plugin ID only when case is ignored, so that
+     * {@code GIT} is installed as {@code git}. Plugins with an exact match, a URL or a group ID are left unchanged,
+     * as are plugins the Update Center does not know about. Only the Update Center data that is already loaded is
+     * used, nothing is downloaded.
+     *
+     * @param plugins requested plugins to update in place
+     */
+    public void resolvePluginIds(List<Plugin> plugins) {
+        if (latestPlugins == null) {
+            return;
+        }
+        for (Plugin plugin : plugins) {
+            String pluginName = plugin.getName();
+            if (pluginName == null || plugin.getUrl() != null || plugin.getGroupId() != null
+                    || latestPlugins.has(pluginName)) {
+                continue;
+            }
+            String pluginId = getPluginIdsByLowerCase().get(pluginName.toLowerCase(Locale.ROOT));
+            if (pluginId != null && !pluginId.isEmpty() && !pluginId.equals(pluginName)) {
+                logVerbose(String.format("Using plugin ID %s from the update center for requested plugin %s",
+                        pluginId, pluginName));
+                plugin.setName(pluginId);
+            }
+        }
+    }
+
+    private Map<String, String> getPluginIdsByLowerCase() {
+        if (pluginIdsByLowerCase == null || latestPluginIdsSource != latestPlugins
+                || experimentalPluginIdsSource != experimentalPlugins) {
+            Map<String, String> pluginIds = indexByLowerCase(latestPlugins);
+            if (experimentalPlugins != null) {
+                // an ID from the main update center wins over one that is only in the experimental update center
+                indexByLowerCase(experimentalPlugins).forEach(pluginIds::putIfAbsent);
+            }
+            pluginIdsByLowerCase = pluginIds;
+            latestPluginIdsSource = latestPlugins;
+            experimentalPluginIdsSource = experimentalPlugins;
+        }
+        return pluginIdsByLowerCase;
+    }
+
+    private static Map<String, String> indexByLowerCase(JSONObject plugins) {
+        Map<String, String> pluginIds = new HashMap<>();
+        for (String pluginId : plugins.keySet()) {
+            // an ID that only differs in case from another one is ambiguous, so it is not resolved
+            pluginIds.merge(pluginId.toLowerCase(Locale.ROOT), pluginId, (a, b) -> "");
+        }
+        return pluginIds;
     }
 
     private Plugin getUpdatedPlugin(Plugin plugin, JSONObject pluginsFromUpdateCenter) {
