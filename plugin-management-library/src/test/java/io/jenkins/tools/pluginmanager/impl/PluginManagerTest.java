@@ -1520,6 +1520,27 @@ class PluginManagerTest {
     }
 
     @Test
+    void resolveDependenciesFromManifestHandlesWhitespaceQuotedOptionalAndMalformedTokens() {
+        PluginManager pluginManagerSpy = spy(pm);
+
+        Plugin testPlugin = new Plugin("test", "1.0", null, null);
+        doReturn(true).when(pluginManagerSpy).downloadPlugin(any(Plugin.class), any(File.class));
+        doReturn("2.440").when(pluginManagerSpy).getAttributeFromManifest(any(File.class), eq("Jenkins-Version"));
+        doReturn("workflow-api:2.22, structs:1.20;resolution:=\"optional\", mailer:1.18;other:=ignored, :1.0, , versionless")
+                .when(pluginManagerSpy).getAttributeFromManifest(any(File.class), eq("Plugin-Dependencies"));
+
+        List<Plugin> actualPlugins = pluginManagerSpy.resolveDependenciesFromManifest(testPlugin);
+
+        assertThat(actualPlugins)
+                .containsExactly(
+                        new Plugin("workflow-api", "2.22", null, null),
+                        new Plugin("structs", "1.20", null, null).setOptional(true),
+                        new Plugin("mailer", "1.18", null, null),
+                        new Plugin("versionless", "", null, null))
+                .allSatisfy(p -> assertThat(p.getParent()).isEqualTo(testPlugin));
+    }
+
+    @Test
     void resolveDirectDependenciesManifestTest1() {
         PluginManager pluginManagerSpy = spy(pm);
         Plugin plugin = new Plugin("maven-invoker-plugin", "2.4", "url", null);
