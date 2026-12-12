@@ -342,12 +342,32 @@ public class PluginManager implements Closeable {
      */
     public Map<String, Plugin> findEffectivePlugins(List<Plugin> pluginsToBeDownloaded) {
         Map<String, Plugin> effectivePlugins = new HashMap<>();
+
         for (Plugin plugin : pluginsToBeDownloaded) {
             effectivePlugins.put(plugin.getName(), plugin);
         }
 
         sortEffectivePlugins(effectivePlugins, installedPluginVersions);
         sortEffectivePlugins(effectivePlugins, bundledPluginVersions);
+
+        // Preserve source metadata for matching plugin versions.
+        for (Plugin effectivePlugin : effectivePlugins.values()) {
+            Plugin requestedPlugin =
+                    allPluginsAndDependencies.get(effectivePlugin.getName());
+
+            if (requestedPlugin != null
+                    && requestedPlugin.getVersion().equals(effectivePlugin.getVersion())) {
+
+                if (requestedPlugin.getUrl() != null) {
+                    effectivePlugin.setUrl(requestedPlugin.getUrl());
+                }
+
+                if (requestedPlugin.getGroupId() != null) {
+                    effectivePlugin.setGroupId(requestedPlugin.getGroupId());
+                }
+            }
+        }
+
         return effectivePlugins;
     }
 

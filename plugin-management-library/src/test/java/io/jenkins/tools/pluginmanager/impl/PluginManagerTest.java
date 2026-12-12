@@ -43,21 +43,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalMatchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.AdditionalMatchers.not;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PluginManagerTest {
 
@@ -734,6 +734,92 @@ class PluginManagerTest {
         assertThat(deps.get(1).getOptional()).isTrue();
     }
 
+    @Test
+    void listPlugins_preservesInstalledCustomUrlTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+
+        Plugin requested = new Plugin("a", "1.0", customUrl, null);
+        Plugin installed = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(customUrl + "\n");
+    }
+
+    @Test
+    void listPlugins_doesNotCopyUrlForDifferentVersionTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+
+        Plugin requested = new Plugin("a", "1.0", customUrl, null);
+        Plugin installed = new Plugin("a", "2.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(
+                "https://updates.jenkins.io/download/plugins/a/2.0/a.hpi\n");
+    }
+
+    @Test
+    void listPlugins_preservesInstalledIncrementalGroupIdTest() throws Exception {
+        Plugin requested = new Plugin("a", "1.0", null, null);
+        requested.setGroupId("io.jenkins.plugins");
+
+        Plugin installed = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        Map<String, Plugin> effective =
+                pm.findEffectivePlugins(Collections.emptyList());
+
+        assertThat(effective.get("a").getGroupId())
+                .isEqualTo("io.jenkins.plugins");
+    }
     @Test
     void listPlugins_shortListTest() throws Exception {
         Plugin dep = new Plugin("dep", "1.0", null, null);
