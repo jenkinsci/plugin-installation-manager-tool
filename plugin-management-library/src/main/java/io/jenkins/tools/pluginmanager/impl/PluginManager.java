@@ -462,6 +462,10 @@ public class PluginManager implements Closeable {
                 return new YamlPluginOutputConverter().convert(plugins);
             case TXT:
                 return new TxtOutputConverter().convert(plugins);
+            case URL:
+                return plugins.stream()
+            .map(this::getPluginDownloadUrl)
+            .collect(Collectors.joining(System.lineSeparator()));
             case STDOUT:
             default:
                 return stdOutConverter.get().convert(plugins);

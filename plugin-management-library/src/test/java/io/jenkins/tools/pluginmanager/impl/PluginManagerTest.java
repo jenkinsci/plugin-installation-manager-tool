@@ -269,27 +269,27 @@ class PluginManagerTest {
         // CHECKSTYLE:OFF
         assertThat(stdErr).isEqualTo(
             """
-                
+
                 Installed plugins:
                 installed1 1.0
                 installed2 2.0
-                
+
                 Bundled plugins:
                 bundled1 1.0
                 bundled2 2.0
-                
+
                 All requested plugins:
                 dependency1 1.0.0
                 dependency2 1.0.0
                 plugin1 1.0
                 plugin2 2.0
-                
+
                 Plugins that will be downloaded:
                 dependency1 1.0.0
                 dependency2 1.0.0
                 plugin1 1.0
                 plugin2 2.0
-                
+
                 """);
 
         assertThat(stdOutput).isEqualTo("""
@@ -302,7 +302,7 @@ class PluginManagerTest {
             installed2 2.0
             plugin1 1.0
             plugin2 2.0
-            
+
             """);
         // CHECKSTYLE:ON
     }
@@ -365,27 +365,27 @@ class PluginManagerTest {
         // CHECKSTYLE:OFF
         assertThat(stdErr).isEqualTo(
             """
-                
+
                 Installed plugins:
                 installed1 1.0
                 installed2 2.0
-                
+
                 Bundled plugins:
                 bundled1 1.0
                 bundled2 2.0
-                
+
                 All requested plugins:
                 dependency1 1.0.0
                 dependency2 1.0.0
                 plugin1 1.0
                 plugin2 2.0
-                
+
                 Plugins that will be downloaded:
                 dependency1 1.0.0
                 dependency2 1.0.0
                 plugin1 1.0
                 plugin2 2.0
-                
+
                 """);
 
         assertThat(stdOutput).isEqualTo("""
@@ -414,7 +414,7 @@ class PluginManagerTest {
             - artifactId: "plugin2"
               source:
                 version: "2.0"
-            
+
             """);
         // CHECKSTYLE:ON
     }
@@ -444,11 +444,121 @@ class PluginManagerTest {
             - artifactId: "c"
               source:
                 version: "3.0"
-            
+
             """);
         // CHECKSTYLE:ON
     }
 
+    @Test
+    void outputPluginsListUrlTest() throws Exception {
+    Plugin a = new Plugin("a", "1.0", null, null);
+    Plugin b = new Plugin("b", "2.0", null, null);
+
+    List<Plugin> plugins = Arrays.asList(a, b);
+
+    cfg = Config.builder()
+            .withOutputFormat(OutputFormat.URL)
+            .build();
+
+    pm = new PluginManager(cfg);
+
+    String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(plugins,
+                    () -> new StdOutPluginOutputConverter("test plugins")));
+
+    assertThat(stdout).isEqualTo(
+            "https://updates.jenkins.io/download/plugins/a/1.0/a.hpi\n"
+            + "https://updates.jenkins.io/download/plugins/b/2.0/b.hpi\n");
+}
+    @Test
+    void outputPluginsListUrlSinglePluginTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://updates.jenkins.io/download/plugins/a/1.0/a.hpi
+            """);
+    }
+
+    @Test
+    void outputPluginsListUrlEmptyTest() throws Exception {
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(Collections.emptyList(),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("\n");
+    }
+
+    @Test
+    void outputPluginsListUrlCustomUrlTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+        Plugin a = new Plugin("a", "1.0", customUrl, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo(customUrl + "\n");
+    }
+
+    @Test
+    void outputPluginsListUrlCustomMirrorTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .withJenkinsUcDownloadUrl(
+                    new URL("https://example.com/plugins"))
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://example.com/plugins/a/1.0/a.hpi
+            """);
+    }
+
+    @Test
+    void outputPluginsListUrlPreservesOrderTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+        Plugin b = new Plugin("b", "2.0", null, null);
+        List<Plugin> plugins = Arrays.asList(b, a);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(plugins,
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://updates.jenkins.io/download/plugins/b/2.0/b.hpi
+            https://updates.jenkins.io/download/plugins/a/1.0/a.hpi
+            """);
+    }
     @Test
     void outputPluginsListTextTest() throws Exception {
         Plugin a = new Plugin("a", "1.0", null, null);
@@ -488,7 +598,7 @@ class PluginManagerTest {
             a 1.0
             b 2.0
             c 3.0
-            
+
             """);
         // CHECKSTYLE:ON
     }

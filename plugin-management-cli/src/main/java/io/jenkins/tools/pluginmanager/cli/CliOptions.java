@@ -85,7 +85,7 @@ class CliOptions {
             handler = BooleanOptionHandler.class)
     private boolean showAvailableUpdates;
 
-    @Option(name = "--output", usage = "Output format for available updates",   aliases = "-o")
+    @Option(name = "--output", usage = "Output format for plugin lists and available updates",   aliases = "-o")
     private OutputFormat outputFormat = OutputFormat.STDOUT;
 
     /**
