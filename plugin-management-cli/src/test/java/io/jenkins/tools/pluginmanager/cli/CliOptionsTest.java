@@ -417,6 +417,46 @@ class CliOptionsTest {
         assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.YAML);
     }
 
+        @Test
+    void urlOutputWithAvailableUpdatesTest() throws Exception {
+        parser.parseArgument("--plugins", "mailer",
+                "--available-updates", "--output", "url");
+
+        assertThatThrownBy(options::setup)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("URL output is supported with --list, not --available-updates.");
+    }
+
+    @Test
+    void urlOutputWithListTest() throws Exception {
+        parser.parseArgument("--plugins", "mailer",
+                "--list", "--output", "url");
+
+        Config cfg = options.setup();
+
+        assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.URL);
+        assertThat(cfg.isShowPluginsToBeDownloaded()).isTrue();
+    }
+
+    @Test
+    void yamlOutputWithAvailableUpdatesTest() throws Exception {
+        parser.parseArgument("--plugins", "mailer",
+                "--available-updates", "--output", "yaml");
+
+        Config cfg = options.setup();
+
+        assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.YAML);
+    }
+
+    @Test
+    void txtOutputWithAvailableUpdatesTest() throws Exception {
+        parser.parseArgument("--plugins", "mailer",
+                "--available-updates", "--output", "txt");
+
+        Config cfg = options.setup();
+
+        assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.TXT);
+    }
     @Test
     void verboseTest() throws Exception {
         parser.parseArgument("--plugins", "foo", "--verbose");
