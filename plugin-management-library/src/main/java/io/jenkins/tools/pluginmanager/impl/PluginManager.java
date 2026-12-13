@@ -350,21 +350,28 @@ public class PluginManager implements Closeable {
         sortEffectivePlugins(effectivePlugins, installedPluginVersions);
         sortEffectivePlugins(effectivePlugins, bundledPluginVersions);
 
-        // Preserve source metadata for matching plugin versions.
         for (Plugin effectivePlugin : effectivePlugins.values()) {
             Plugin requestedPlugin =
                     allPluginsAndDependencies.get(effectivePlugin.getName());
 
-            if (requestedPlugin != null
-                    && requestedPlugin.getVersion().equals(effectivePlugin.getVersion())) {
+            if (requestedPlugin == null) {
+                continue;
+            }
 
-                if (requestedPlugin.getUrl() != null) {
-                    effectivePlugin.setUrl(requestedPlugin.getUrl());
-                }
+            boolean sameVersion =
+                    requestedPlugin.getVersion().equals(effectivePlugin.getVersion());
 
-                if (requestedPlugin.getGroupId() != null) {
-                    effectivePlugin.setGroupId(requestedPlugin.getGroupId());
-                }
+            if (sameVersion && requestedPlugin.getUrl() != null) {
+                effectivePlugin.setUrl(requestedPlugin.getUrl());
+            }
+
+            boolean incrementalVersion = effectivePlugin.getVersion()
+                    .toString().matches(".*-rc[0-9]+\\.[0-9a-f]+");
+
+            if (requestedPlugin.getGroupId() != null
+                    && (sameVersion || (incrementalVersion
+                    && effectivePlugin.getGroupId() == null))) {
+                effectivePlugin.setGroupId(requestedPlugin.getGroupId());
             }
         }
 

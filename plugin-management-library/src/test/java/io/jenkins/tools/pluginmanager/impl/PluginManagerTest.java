@@ -820,6 +820,76 @@ class PluginManagerTest {
         assertThat(effective.get("a").getGroupId())
                 .isEqualTo("io.jenkins.plugins");
     }
+
+    @Test
+    void listPlugins_doesNotCopyGroupIdForRegularReleaseTest() throws Exception {
+        Plugin requested = new Plugin(
+                "a", "2.19-rc289.d09828a05a74",
+                null, "io.jenkins.plugins");
+
+        Plugin installed = new Plugin(
+                "a", "3.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(
+                "https://updates.jenkins.io/download/plugins/a/3.0/a.hpi\n");
+    }
+
+    @Test
+    void listPlugins_preservesGroupIdForNewerIncrementalVersionTest() throws Exception {
+        Plugin requested = new Plugin(
+                "a", "2.19-rc289.d09828a05a74",
+                null, "io.jenkins.plugins");
+
+        Plugin installed = new Plugin(
+                "a", "2.19-rc290.a09828a05a74",
+                null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        String expectedUrl = cfg.getJenkinsIncrementalsRepoMirror()
+                + "/io/jenkins/plugins/a/2.19-rc290.a09828a05a74/"
+                + "a-2.19-rc290.a09828a05a74.hpi\n";
+
+        assertThat(stdout).isEqualTo(expectedUrl);
+    }
+
     @Test
     void listPlugins_shortListTest() throws Exception {
         Plugin dep = new Plugin("dep", "1.0", null, null);
