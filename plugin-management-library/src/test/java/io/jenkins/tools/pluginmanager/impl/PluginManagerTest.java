@@ -1595,11 +1595,13 @@ class PluginManagerTest {
         latest.setVersion(new VersionNumber("2.1.14"));
         Plugin incremental = new Plugin("structs", "1.17-rc1.abc", null, "org.jenkins-ci.plugins");
         Plugin dependency = new Plugin("ssh-credentials", "1.13", null, null);
+        // an empty groupId still means the update center
+        Plugin pinnedEmptyGroupId = new Plugin("mailer", "1.20", null, "");
         PluginManager pluginManager = new PluginManager(Config.builder()
                 .withJenkinsWar(Settings.DEFAULT_WAR)
                 .withPluginDir(new File(folder, "plugins"))
                 .withCachePath(newFolder(folder, "pinned").toPath())
-                .withPlugins(Arrays.asList(pinned, latest, incremental))
+                .withPlugins(Arrays.asList(pinned, latest, incremental, pinnedEmptyGroupId))
                 .build());
 
         Map<String, Plugin> installedPlugins = new HashMap<>();
@@ -1607,28 +1609,30 @@ class PluginManagerTest {
         installedPlugins.put("credentials", new Plugin("credentials", "2.2.0", null, null));
         installedPlugins.put("structs", new Plugin("structs", "1.18", null, null));
         installedPlugins.put("ssh-credentials", new Plugin("ssh-credentials", "1.14", null, null));
+        installedPlugins.put("mailer", new Plugin("mailer", "1.21", null, null));
         pluginManager.setInstalledPluginVersions(installedPlugins);
         pluginManager.setBundledPluginVersions(new HashMap<>());
 
         Map<String, Plugin> requestedPlugins = new HashMap<>();
-        for (Plugin plugin : Arrays.asList(pinned, latest, incremental, dependency)) {
+        for (Plugin plugin : Arrays.asList(pinned, latest, incremental, dependency, pinnedEmptyGroupId)) {
             requestedPlugins.put(plugin.getName(), plugin);
         }
 
         List<Plugin> pluginsToDownload = pluginManager.findPluginsToDownload(requestedPlugins);
-        assertThat(pluginsToDownload).containsExactly(pinned);
+        assertThat(pluginsToDownload).containsExactlyInAnyOrder(pinned, pinnedEmptyGroupId);
 
         Map<String, Plugin> effectivePlugins = pluginManager.findEffectivePlugins(pluginsToDownload);
         assertAll(
                 () -> assertThat(effectivePlugins.get("git").getVersion()).hasToString("1.0.0"),
                 () -> assertThat(effectivePlugins.get("credentials").getVersion()).hasToString("2.2.0"),
                 () -> assertThat(effectivePlugins.get("structs").getVersion()).hasToString("1.18"),
-                () -> assertThat(effectivePlugins.get("ssh-credentials").getVersion()).hasToString("1.14")
+                () -> assertThat(effectivePlugins.get("ssh-credentials").getVersion()).hasToString("1.14"),
+                () -> assertThat(effectivePlugins.get("mailer").getVersion()).hasToString("1.20")
         );
     }
 
     @Test
-    void findEffectivePluginsKeepsPinnedDowngradeOverBundledTest() {
+    void findPluginsToDownloadDoesNotDowngradeBundledPluginTest() throws Exception {
         Plugin pinned = new Plugin("git", "1.0", null, null);
         PluginManager pluginManager = new PluginManager(Config.builder()
                 .withJenkinsWar(Settings.DEFAULT_WAR)
@@ -1647,10 +1651,16 @@ class PluginManagerTest {
         Map<String, Plugin> requestedPlugins = new HashMap<>();
         requestedPlugins.put("git", pinned);
 
-        List<Plugin> pluginsToDownload = pluginManager.findPluginsToDownload(requestedPlugins);
-        assertThat(pluginsToDownload).containsExactly(pinned);
+        // Jenkins copies the bundled version over the plugin directory at startup, so a downgrade would not last
+        List<Plugin> pluginsToDownload = new ArrayList<>();
+        String stderr = tapSystemErrNormalized(
+                () -> pluginsToDownload.addAll(pluginManager.findPluginsToDownload(requestedPlugins)));
+        assertThat(pluginsToDownload).isEmpty();
+        assertThat(stderr).contains(
+                "WARNING: git is bundled in the Jenkins war as version 1.1, and Jenkins restores the bundled "
+                        + "version at startup, so the requested version 1.0 is not installed");
         assertThat(pluginManager.findEffectivePlugins(pluginsToDownload).get("git").getVersion())
-                .hasToString("1.0");
+                .hasToString("1.2");
     }
 
     @Test
