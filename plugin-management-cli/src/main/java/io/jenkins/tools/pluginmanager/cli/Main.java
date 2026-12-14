@@ -1,6 +1,7 @@
 package io.jenkins.tools.pluginmanager.cli;
 
 import io.jenkins.tools.pluginmanager.config.Config;
+import io.jenkins.tools.pluginmanager.config.OutputFormat;
 import io.jenkins.tools.pluginmanager.impl.Plugin;
 import io.jenkins.tools.pluginmanager.impl.PluginManager;
 import io.jenkins.tools.pluginmanager.parsers.AvailableUpdatesStdOutPluginOutputConverter;
@@ -41,6 +42,11 @@ public class Main {
             }
 
             Config cfg = options.setup();
+            if (cfg.getOutputFormat() == OutputFormat.URL
+                    && options.isShowAvailableUpdates()) {
+                throw new IllegalArgumentException(
+                        "URL output is supported with --list, not --available-updates.");
+            }
             try (PluginManager pm = new PluginManager(cfg)) {
                 if (options.isShowAvailableUpdates()) {
                     pm.getUCJson(pm.getJenkinsVersion());

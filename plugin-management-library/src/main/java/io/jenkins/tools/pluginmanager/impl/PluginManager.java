@@ -390,6 +390,32 @@ public class PluginManager implements Closeable {
 
         sortEffectivePlugins(effectivePlugins, installedPlugins);
         sortEffectivePlugins(effectivePlugins, bundledPlugins);
+
+        for (Plugin effectivePlugin : effectivePlugins.values()) {
+            Plugin requestedPlugin =
+                    allPluginsAndDependencies.get(effectivePlugin.getName());
+
+            if (requestedPlugin == null) {
+                continue;
+            }
+
+            boolean sameVersion =
+                    requestedPlugin.getVersion().equals(effectivePlugin.getVersion());
+
+            if (sameVersion && requestedPlugin.getUrl() != null) {
+                effectivePlugin.setUrl(requestedPlugin.getUrl());
+            }
+
+            boolean incrementalVersion = effectivePlugin.getVersion()
+                    .toString().matches(".*-rc[0-9]+\\.[0-9a-f]+");
+
+            if (requestedPlugin.getGroupId() != null
+                    && (sameVersion || (incrementalVersion
+                    && effectivePlugin.getGroupId() == null))) {
+                effectivePlugin.setGroupId(requestedPlugin.getGroupId());
+            }
+        }
+
         return effectivePlugins;
     }
 
@@ -504,6 +530,10 @@ public class PluginManager implements Closeable {
                 return new YamlPluginOutputConverter().convert(plugins);
             case TXT:
                 return new TxtOutputConverter().convert(plugins);
+            case URL:
+                return plugins.stream()
+                        .map(this::getPluginDownloadUrl)
+                        .collect(Collectors.joining(System.lineSeparator()));
             case STDOUT:
             default:
                 return stdOutConverter.get().convert(plugins);
@@ -1148,20 +1178,7 @@ public class PluginManager implements Closeable {
                 logVerbose("\n" + plugin.getName() + " has no dependencies");
                 return dependentPlugins;
             }
-            String[] dependencies = dependencyString.split(",");
-
-            for (String dependency : dependencies) {
-                String[] pluginInfo = dependency
-                        .replace(";resolution:=optional", "")
-                        .split(":");
-                String pluginName = pluginInfo[0];
-                String pluginVersion = pluginInfo[1];
-                Plugin dependentPlugin = new Plugin(pluginName, pluginVersion, null, null);
-                dependentPlugin.setOptional(dependency.contains("resolution:=optional"));
-
-                dependentPlugins.add(dependentPlugin);
-                dependentPlugin.setParent(plugin);
-            }
+            dependentPlugins.addAll(parseDependencyString(dependencyString, plugin, plugin.getName()));
             logVerbose(dependentPlugins.isEmpty() ? String.format("%n%s has no dependencies", plugin.getName()) :
                     String.format("%n%s depends on: %n", plugin.getName()) +
                             dependentPlugins.stream()
@@ -1368,7 +1385,9 @@ public class PluginManager implements Closeable {
                         recursiveDependencies.replace(dependencyName, existingDependency, newDependency);
                         // newDependency may have additional dependencies if it is a higher version or
                         // if it became non-optional.
-                        queue.add(newDependency);
+                        if (!newDependency.getOptional()) {
+                            queue.add(newDependency);
+                        }
                     } else if (becomesRequired) {
                         // Same plugin object as before, so equals() cannot tell that it became required.
                         // Its dependencies were not expanded while it was optional.
@@ -1779,6 +1798,12 @@ public class PluginManager implements Closeable {
             logVerbose("Unable to read dependencies from " + file.getName());
             return Collections.emptyList();
         }
+        return parseDependencyString(dependencyString, parent, file.getName());
+    }
+
+    @NonNull
+    List<Plugin> parseDependencyString(
+            @CheckForNull String dependencyString, @CheckForNull Plugin parent, @NonNull String sourceName) {
         if (StringUtils.isEmpty(dependencyString)) {
             return Collections.emptyList();
         }
@@ -1811,7 +1836,7 @@ public class PluginManager implements Closeable {
                     dependentPlugin.setParent(parent);
                 }
             } catch (RuntimeException e) {
-                logVerbose("Unable to parse dependency token '" + dependency + "' from " + file.getName());
+                logVerbose("Unable to parse dependency token '" + dependency + "' from " + sourceName);
             }
         }
         return dependentPlugins;

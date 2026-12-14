@@ -450,6 +450,117 @@ class PluginManagerTest {
     }
 
     @Test
+    void outputPluginsListUrlTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+        Plugin b = new Plugin("b", "2.0", null, null);
+
+        List<Plugin> plugins = Arrays.asList(a, b);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+                pm.outputPluginList(plugins,
+                        () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo(
+                "https://updates.jenkins.io/download/plugins/a/1.0/a.hpi\n"
+                + "https://updates.jenkins.io/download/plugins/b/2.0/b.hpi\n");
+    }
+
+    @Test
+    void outputPluginsListUrlSinglePluginTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://updates.jenkins.io/download/plugins/a/1.0/a.hpi
+            """);
+    }
+
+    @Test
+    void outputPluginsListUrlEmptyTest() throws Exception {
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(Collections.emptyList(),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("\n");
+    }
+
+    @Test
+    void outputPluginsListUrlCustomUrlTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+        Plugin a = new Plugin("a", "1.0", customUrl, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo(customUrl + "\n");
+    }
+
+    @Test
+    void outputPluginsListUrlCustomMirrorTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .withJenkinsUcDownloadUrl(
+                    new URL("https://example.com/plugins"))
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(List.of(a),
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://example.com/plugins/a/1.0/a.hpi
+            """);
+    }
+
+    @Test
+    void outputPluginsListUrlPreservesOrderTest() throws Exception {
+        Plugin a = new Plugin("a", "1.0", null, null);
+        Plugin b = new Plugin("b", "2.0", null, null);
+        List<Plugin> plugins = Arrays.asList(b, a);
+
+        cfg = Config.builder()
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+        pm = new PluginManager(cfg);
+
+        String stdout = tapSystemOutNormalized(() ->
+            pm.outputPluginList(plugins,
+                () -> new StdOutPluginOutputConverter("test plugins")));
+
+        assertThat(stdout).isEqualTo("""
+            https://updates.jenkins.io/download/plugins/b/2.0/b.hpi
+            https://updates.jenkins.io/download/plugins/a/1.0/a.hpi
+            """);
+    }
+    @Test
     void outputPluginsListTextTest() throws Exception {
         Plugin a = new Plugin("a", "1.0", null, null);
         Plugin b = new Plugin("b", "2.0", null, null);
@@ -622,6 +733,162 @@ class PluginManagerTest {
         assertThat(deps.get(1).getName()).isEqualTo("another");
         assertThat(deps.get(1).getVersion()).isEqualTo(new VersionNumber("2.0"));
         assertThat(deps.get(1).getOptional()).isTrue();
+    }
+
+    @Test
+    void listPlugins_preservesInstalledCustomUrlTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+
+        Plugin requested = new Plugin("a", "1.0", customUrl, null);
+        Plugin installed = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(customUrl + "\n");
+    }
+
+    @Test
+    void listPlugins_doesNotCopyUrlForDifferentVersionTest() throws Exception {
+        String customUrl = "https://example.com/plugins/a.hpi";
+
+        Plugin requested = new Plugin("a", "1.0", customUrl, null);
+        Plugin installed = new Plugin("a", "2.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(
+                "https://updates.jenkins.io/download/plugins/a/2.0/a.hpi\n");
+    }
+
+    @Test
+    void listPlugins_preservesInstalledIncrementalGroupIdTest() throws Exception {
+        Plugin requested = new Plugin("a", "1.0", null, null);
+        requested.setGroupId("io.jenkins.plugins");
+
+        Plugin installed = new Plugin("a", "1.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        Map<String, Plugin> effective =
+                pm.findEffectivePlugins(Collections.emptyList());
+
+        assertThat(effective.get("a").getGroupId())
+                .isEqualTo("io.jenkins.plugins");
+    }
+
+    @Test
+    void listPlugins_doesNotCopyGroupIdForRegularReleaseTest() throws Exception {
+        Plugin requested = new Plugin(
+                "a", "2.19-rc289.d09828a05a74",
+                null, "io.jenkins.plugins");
+
+        Plugin installed = new Plugin(
+                "a", "3.0", null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        assertThat(stdout).isEqualTo(
+                "https://updates.jenkins.io/download/plugins/a/3.0/a.hpi\n");
+    }
+
+    @Test
+    void listPlugins_preservesGroupIdForNewerIncrementalVersionTest() throws Exception {
+        Plugin requested = new Plugin(
+                "a", "2.19-rc289.d09828a05a74",
+                null, "io.jenkins.plugins");
+
+        Plugin installed = new Plugin(
+                "a", "2.19-rc290.a09828a05a74",
+                null, null);
+
+        cfg = Config.builder()
+                .withShowPluginsToBeDownloaded(true)
+                .withShortList(false)
+                .withOutputFormat(OutputFormat.URL)
+                .build();
+
+        pm = new PluginManager(cfg);
+        pm.setInstalledPluginVersions(
+                new HashMap<>(Map.of("a", installed)));
+        pm.setBundledPluginVersions(Collections.emptyMap());
+        pm.setAllPluginsAndDependencies(
+                new HashMap<>(Map.of("a", requested)));
+        pm.setPluginsToBeDownloaded(Collections.emptyList());
+
+        pm.setEffectivePlugins(
+                pm.findEffectivePlugins(Collections.emptyList()));
+
+        String stdout = tapSystemOutNormalized(() -> pm.listPlugins());
+
+        String expectedUrl = cfg.getJenkinsIncrementalsRepoMirror()
+                + "/io/jenkins/plugins/a/2.19-rc290.a09828a05a74/"
+                + "a-2.19-rc290.a09828a05a74.hpi\n";
+
+        assertThat(stdout).isEqualTo(expectedUrl);
     }
 
     @Test
@@ -1585,6 +1852,27 @@ class PluginManagerTest {
     }
 
     @Test
+    void resolveDependenciesFromManifestHandlesWhitespaceQuotedOptionalAndMalformedTokens() {
+        PluginManager pluginManagerSpy = spy(pm);
+
+        Plugin testPlugin = new Plugin("test", "1.0", null, null);
+        doReturn(true).when(pluginManagerSpy).downloadPlugin(any(Plugin.class), any(File.class));
+        doReturn("2.440").when(pluginManagerSpy).getAttributeFromManifest(any(File.class), eq("Jenkins-Version"));
+        doReturn("workflow-api:2.22, structs:1.20;resolution:=\"optional\", mailer:1.18;other:=ignored, :1.0, , versionless")
+                .when(pluginManagerSpy).getAttributeFromManifest(any(File.class), eq("Plugin-Dependencies"));
+
+        List<Plugin> actualPlugins = pluginManagerSpy.resolveDependenciesFromManifest(testPlugin);
+
+        assertThat(actualPlugins)
+                .containsExactly(
+                        new Plugin("workflow-api", "2.22", null, null),
+                        new Plugin("structs", "1.20", null, null).setOptional(true),
+                        new Plugin("mailer", "1.18", null, null),
+                        new Plugin("versionless", "", null, null))
+                .allSatisfy(p -> assertThat(p.getParent()).isEqualTo(testPlugin));
+    }
+
+    @Test
     void resolveDirectDependenciesManifestTest1() {
         PluginManager pluginManagerSpy = spy(pm);
         Plugin plugin = new Plugin("maven-invoker-plugin", "2.4", "url", null);
@@ -1729,6 +2017,30 @@ class PluginManagerTest {
         assertThat(recursiveDependencies).containsOnlyKeys("root", "parent", "shared", "child");
         assertThat(recursiveDependencies.get("shared").getVersion()).isEqualTo(new VersionNumber(optionalVersion));
         assertThat(recursiveDependencies.get("shared").getOptional()).isFalse();
+    }
+
+    @Test
+    void resolveRecursiveDependenciesDoesNotExpandUpgradedOptionalPlugin() {
+        PluginManager pluginManagerSpy = spy(pm);
+
+        Plugin root = new Plugin("root", "1.0", null, null);
+        Plugin parentA = new Plugin("parentA", "1.0", null, null);
+        Plugin parentB = new Plugin("parentB", "1.0", null, null);
+        Plugin optionalSharedV1 = new Plugin("shared", "1.0", null, null).setOptional(true);
+        Plugin optionalSharedV2 = new Plugin("shared", "2.0", null, null).setOptional(true);
+        Plugin child = new Plugin("child", "1.0", null, null);
+
+        root.setDependencies(Arrays.asList(parentA, parentB));
+        parentA.setDependencies(singletonList(optionalSharedV1));
+        parentB.setDependencies(singletonList(optionalSharedV2));
+        child.setDependencies(Collections.emptyList());
+        doReturn(singletonList(child)).when(pluginManagerSpy).resolveDirectDependencies(optionalSharedV2);
+
+        Map<String, Plugin> recursiveDependencies = pluginManagerSpy.resolveRecursiveDependencies(root);
+
+        assertThat(recursiveDependencies).containsOnlyKeys("root", "parentA", "parentB", "shared");
+        assertThat(recursiveDependencies.get("shared").getVersion()).isEqualTo(new VersionNumber("2.0"));
+        assertThat(recursiveDependencies.get("shared").getOptional()).isTrue();
     }
 
     @ParameterizedTest
