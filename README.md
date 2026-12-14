@@ -61,7 +61,7 @@ exit
 * `--hide-security-warnings`: (optional) Hide if any of the user specified plugins have security warnings
 * `--view-all-security-warnings`: (optional) Show all plugins that have security warnings.
 * `--available-updates`: (optional) Show if any requested plugins have newer versions available. If a Jenkins version-specific update center is available, the latest plugin version will be determined based on that update center's data. When exporting a TXT plugin file with `--output txt`, comments and blank lines are preserved.
-* `--output {stdout,yaml,txt}`: (optional) Format to output plugin updates file in, stdout is the default.
+* `--output {stdout,yaml,txt,url}`: (optional) Output format for plugin lists and available updates. The default is `stdout`. The `url` format prints one plugin download URL per line when used with `--list` or `--short-list`. The `url` format is not supported with `--available-updates`.
 * `--latest {true,false}`: (optional) Set to false to download the minimum required version of all dependencies.
 * `--latest-specified`: (optional) (advanced) Download latest dependencies of any plugin that is requested to have the latest version. All other plugin dependency versions are determined by the update center metadata or the plugin MANIFEST.MF.
 * `--jenkins-update-center`: (optional) Sets the main update center filename, which can also be set via the JENKINS_UC environment variable. If a CLI option is entered, it will override what is set in the environment variable. If not set via CLI option or environment variable, will default to https://updates.jenkins.io/update-center.actual.json
@@ -204,6 +204,23 @@ mailer (1.31) has an available update: 1.32
 ```
 
 ## Examples
+
+### Exporting plugin download URLs
+
+To list download URLs for the resulting plugin set without performing the normal plugin installation, use the `url` output format with `--list` and `--no-download`.
+
+```bash
+java -jar jenkins-plugin-manager-*.jar --plugins mailer --no-download --list --output url
+```
+
+Each plugin download URL is printed on a separate line. To export the URLs to a file:
+
+```bash
+java -jar jenkins-plugin-manager-*.jar --plugins mailer --no-download --list --output url > plugins.url
+```
+
+The generated URLs can be used with external download tools such as `curl` or `wget`. However, using the Plugin Installation Manager Tool directly to download plugins is recommended. URL availability depends on the configured download source.
+
 If a URL is included, then a placeholder should be included for the version. Examples of plugin inputs:
 
 * `github-branch-source` - will download the latest version

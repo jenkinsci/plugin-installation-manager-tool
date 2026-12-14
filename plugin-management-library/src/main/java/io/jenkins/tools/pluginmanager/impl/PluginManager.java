@@ -348,6 +348,32 @@ public class PluginManager implements Closeable {
 
         sortEffectivePlugins(effectivePlugins, installedPluginVersions);
         sortEffectivePlugins(effectivePlugins, bundledPluginVersions);
+
+        for (Plugin effectivePlugin : effectivePlugins.values()) {
+            Plugin requestedPlugin =
+                    allPluginsAndDependencies.get(effectivePlugin.getName());
+
+            if (requestedPlugin == null) {
+                continue;
+            }
+
+            boolean sameVersion =
+                    requestedPlugin.getVersion().equals(effectivePlugin.getVersion());
+
+            if (sameVersion && requestedPlugin.getUrl() != null) {
+                effectivePlugin.setUrl(requestedPlugin.getUrl());
+            }
+
+            boolean incrementalVersion = effectivePlugin.getVersion()
+                    .toString().matches(".*-rc[0-9]+\\.[0-9a-f]+");
+
+            if (requestedPlugin.getGroupId() != null
+                    && (sameVersion || (incrementalVersion
+                    && effectivePlugin.getGroupId() == null))) {
+                effectivePlugin.setGroupId(requestedPlugin.getGroupId());
+            }
+        }
+
         return effectivePlugins;
     }
 
@@ -462,6 +488,10 @@ public class PluginManager implements Closeable {
                 return new YamlPluginOutputConverter().convert(plugins);
             case TXT:
                 return new TxtOutputConverter().convert(plugins);
+            case URL:
+                return plugins.stream()
+                        .map(this::getPluginDownloadUrl)
+                        .collect(Collectors.joining(System.lineSeparator()));
             case STDOUT:
             default:
                 return stdOutConverter.get().convert(plugins);
