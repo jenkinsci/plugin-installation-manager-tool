@@ -204,6 +204,7 @@ mailer (1.31) has an available update: 1.32
 ```
 
 ## Examples
+
 ### Exporting plugin download URLs
 
 To list download URLs for the resulting plugin set without performing the normal plugin installation, use the `url` output format with `--list` and `--no-download`.
@@ -219,7 +220,6 @@ java -jar jenkins-plugin-manager-*.jar --plugins mailer --no-download --list --o
 ```
 
 The generated URLs can be used with external download tools such as `curl` or `wget`. However, using the Plugin Installation Manager Tool directly to download plugins is recommended. URL availability depends on the configured download source.
-
 
 If a URL is included, then a placeholder should be included for the version. Examples of plugin inputs:
 

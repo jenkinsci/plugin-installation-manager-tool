@@ -43,10 +43,10 @@ public class Main {
 
             Config cfg = options.setup();
             if (cfg.getOutputFormat() == OutputFormat.URL
-            && options.isShowAvailableUpdates()) {
-            throw new IllegalArgumentException(
-            "URL output is supported with --list, not --available-updates.");
-}
+                    && options.isShowAvailableUpdates()) {
+                throw new IllegalArgumentException(
+                        "URL output is supported with --list, not --available-updates.");
+            }
             try (PluginManager pm = new PluginManager(cfg)) {
                 if (options.isShowAvailableUpdates()) {
                     pm.getUCJson(pm.getJenkinsVersion());

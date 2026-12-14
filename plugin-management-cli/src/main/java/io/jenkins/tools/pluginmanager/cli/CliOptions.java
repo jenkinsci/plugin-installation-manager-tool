@@ -85,7 +85,7 @@ class CliOptions {
             handler = BooleanOptionHandler.class)
     private boolean showAvailableUpdates;
 
-    @Option(name = "--output", usage = "Output format for plugin lists and available updates (URL format is not supported with available updates)",   aliases = "-o")
+    @Option(name = "--output", usage = "Output format for plugin lists and available updates",   aliases = "-o")
     private OutputFormat outputFormat = OutputFormat.STDOUT;
 
     /**
@@ -181,10 +181,10 @@ class CliOptions {
      */
     Config setup() {
         if (getOutputFormat() == OutputFormat.URL
-            && isShowAvailableUpdates()) {
-        throw new IllegalArgumentException(
-                "URL output is supported with --list, not --available-updates.");
-    }
+                && isShowAvailableUpdates()) {
+            throw new IllegalArgumentException(
+                    "URL output is supported with --list, not --available-updates.");
+        }
         return Config.builder()
                 .withPlugins(getPlugins())
                 .withPluginDir(getPluginDir())
@@ -215,7 +215,6 @@ class CliOptions {
 
     @NonNull
     public OutputFormat getOutputFormat() {
-
         return outputFormat;
     }
 

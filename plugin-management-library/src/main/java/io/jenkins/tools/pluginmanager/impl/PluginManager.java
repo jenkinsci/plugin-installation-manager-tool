@@ -342,7 +342,6 @@ public class PluginManager implements Closeable {
      */
     public Map<String, Plugin> findEffectivePlugins(List<Plugin> pluginsToBeDownloaded) {
         Map<String, Plugin> effectivePlugins = new HashMap<>();
-
         for (Plugin plugin : pluginsToBeDownloaded) {
             effectivePlugins.put(plugin.getName(), plugin);
         }
@@ -491,8 +490,8 @@ public class PluginManager implements Closeable {
                 return new TxtOutputConverter().convert(plugins);
             case URL:
                 return plugins.stream()
-            .map(this::getPluginDownloadUrl)
-            .collect(Collectors.joining(System.lineSeparator()));
+                        .map(this::getPluginDownloadUrl)
+                        .collect(Collectors.joining(System.lineSeparator()));
             case STDOUT:
             default:
                 return stdOutConverter.get().convert(plugins);

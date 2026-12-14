@@ -417,7 +417,7 @@ class CliOptionsTest {
         assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.YAML);
     }
 
-        @Test
+    @Test
     void urlOutputWithAvailableUpdatesTest() throws Exception {
         parser.parseArgument("--plugins", "mailer",
                 "--available-updates", "--output", "url");
@@ -457,6 +457,7 @@ class CliOptionsTest {
 
         assertThat(cfg.getOutputFormat()).isEqualTo(OutputFormat.TXT);
     }
+
     @Test
     void verboseTest() throws Exception {
         parser.parseArgument("--plugins", "foo", "--verbose");
