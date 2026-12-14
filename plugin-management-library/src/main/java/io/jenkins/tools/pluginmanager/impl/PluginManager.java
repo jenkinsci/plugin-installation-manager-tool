@@ -1313,7 +1313,9 @@ public class PluginManager implements Closeable {
                         recursiveDependencies.replace(dependencyName, existingDependency, newDependency);
                         // newDependency may have additional dependencies if it is a higher version or
                         // if it became non-optional.
-                        queue.add(newDependency);
+                        if (!newDependency.getOptional()) {
+                            queue.add(newDependency);
+                        }
                     } else if (becomesRequired) {
                         // Same plugin object as before, so equals() cannot tell that it became required.
                         // Its dependencies were not expanded while it was optional.

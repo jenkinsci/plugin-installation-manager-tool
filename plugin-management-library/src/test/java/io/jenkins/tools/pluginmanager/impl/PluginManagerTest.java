@@ -1687,6 +1687,30 @@ class PluginManagerTest {
         assertThat(recursiveDependencies.get("shared").getOptional()).isFalse();
     }
 
+    @Test
+    void resolveRecursiveDependenciesDoesNotExpandUpgradedOptionalPlugin() {
+        PluginManager pluginManagerSpy = spy(pm);
+
+        Plugin root = new Plugin("root", "1.0", null, null);
+        Plugin parentA = new Plugin("parentA", "1.0", null, null);
+        Plugin parentB = new Plugin("parentB", "1.0", null, null);
+        Plugin optionalSharedV1 = new Plugin("shared", "1.0", null, null).setOptional(true);
+        Plugin optionalSharedV2 = new Plugin("shared", "2.0", null, null).setOptional(true);
+        Plugin child = new Plugin("child", "1.0", null, null);
+
+        root.setDependencies(Arrays.asList(parentA, parentB));
+        parentA.setDependencies(singletonList(optionalSharedV1));
+        parentB.setDependencies(singletonList(optionalSharedV2));
+        child.setDependencies(Collections.emptyList());
+        doReturn(singletonList(child)).when(pluginManagerSpy).resolveDirectDependencies(optionalSharedV2);
+
+        Map<String, Plugin> recursiveDependencies = pluginManagerSpy.resolveRecursiveDependencies(root);
+
+        assertThat(recursiveDependencies).containsOnlyKeys("root", "parentA", "parentB", "shared");
+        assertThat(recursiveDependencies.get("shared").getVersion()).isEqualTo(new VersionNumber("2.0"));
+        assertThat(recursiveDependencies.get("shared").getOptional()).isTrue();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"1.0", "2.0"})
     void findPluginsAndDependenciesExpandsPluginThatIsOptionalForAnotherRequestedPlugin(String optionalVersion) {
