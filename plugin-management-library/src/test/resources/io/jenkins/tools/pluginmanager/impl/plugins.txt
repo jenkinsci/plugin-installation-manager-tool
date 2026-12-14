@@ -5,7 +5,7 @@ cloud-stats:423.v63f017a_f582c
 cloudbees-folder:6.1107.v31f8955765c8
 cobertura:1.17
 code-coverage-api:4.99.0
-configuration-as-code:2151.va_012b_08f3cc4
+configuration-as-code:2160.v83dd55ee0c65
 data-tables-api:2.3.8-1673.vf661a_d2c895c
 docker-commons:1.21
 docker-workflow:1.29
