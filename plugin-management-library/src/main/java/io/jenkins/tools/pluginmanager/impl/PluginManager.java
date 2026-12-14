@@ -12,6 +12,7 @@ import io.jenkins.tools.pluginmanager.parsers.PluginOutputConverter;
 import io.jenkins.tools.pluginmanager.parsers.StdOutPluginOutputConverter;
 import io.jenkins.tools.pluginmanager.parsers.TxtOutputConverter;
 import io.jenkins.tools.pluginmanager.parsers.YamlPluginOutputConverter;
+import io.jenkins.tools.pluginmanager.util.DownloadProgress;
 import io.jenkins.tools.pluginmanager.util.FileDownloadResponseHandler;
 import io.jenkins.tools.pluginmanager.util.ManifestTools;
 import java.io.Closeable;
@@ -686,11 +687,20 @@ public class PluginManager implements Closeable {
         }
 
         // Download to a temporary dir
+        DownloadProgress progress = new DownloadProgress(plugins.size(), this::logMessage);
+        if (!plugins.isEmpty()) {
+            progress.started();
+        }
         ForkJoinPool ioThreadPool = new ForkJoinPool(64);
         try {
             ioThreadPool.submit(() -> plugins.parallelStream().forEach(plugin -> {
-                boolean successfulDownload = downloadPlugin(plugin, getPluginArchive(downloadsTmpDir, plugin));
-                if (!successfulDownload) {
+                File pluginArchive = getPluginArchive(downloadsTmpDir, plugin);
+                boolean successfulDownload = downloadPlugin(plugin, pluginArchive);
+                if (successfulDownload) {
+                    progress.downloaded(plugin.getName(), plugin.getVersion(),
+                            pluginArchive.isFile() ? pluginArchive.length() : -1);
+                } else {
+                    progress.failed(plugin.getName(), plugin.getVersion());
                     if (!failedPlugins.contains(plugin)) {
                         failedPlugins.add(plugin);
                     }

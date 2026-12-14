@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1102,6 +1103,51 @@ class PluginManagerTest {
         assertThat(new File(pluginsDir, successfulPlugin.getArchiveFileName())).exists();
         assertThat(new File(pluginsDir, failedPlugin.getArchiveFileName())).doesNotExist();
         assertThat(pluginManagerSpy.getFailedPlugins()).contains(failedPlugin);
+    }
+
+    @Test
+    void downloadPluginsReportsProgressTest() throws Exception {
+        File pluginsDir = new File(folder, "plugins-progress-test");
+        assertTrue(pluginsDir.mkdirs());
+        Config config = Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(pluginsDir)
+                .withSkipFailedPlugins(true)
+                .build();
+
+        PluginManager pluginManagerSpy = spy(new PluginManager(config));
+
+        Plugin successfulPlugin = new Plugin("success-plugin", "1.0", null, null);
+        Plugin failedPlugin = new Plugin("failed-plugin", "2.0", null, null);
+
+        doAnswer(invocation -> {
+            File target = invocation.getArgument(1);
+            Files.write(target.toPath(), new byte[2048]);
+            return true;
+        }).when(pluginManagerSpy).downloadPlugin(eq(successfulPlugin), any(File.class));
+        doReturn(false).when(pluginManagerSpy).downloadPlugin(eq(failedPlugin), any(File.class));
+
+        String err = tapSystemErrNormalized(
+                () -> pluginManagerSpy.downloadPlugins(Arrays.asList(successfulPlugin, failedPlugin)));
+
+        assertThat(err).contains("Downloading 2 plugins\n");
+        assertThat(err).containsPattern("Downloaded success-plugin 1\\.0 \\(2\\.0 KB\\) \\[[12]/2\\]");
+        assertThat(err).containsPattern("Failed to download failed-plugin 2\\.0 \\[[12]/2\\]");
+        assertThat(err).contains("[1/2]").contains("[2/2]");
+    }
+
+    @Test
+    void downloadPluginsWithNothingToDownloadIsSilentTest() throws Exception {
+        Config config = Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(new File(folder, "plugins"))
+                .build();
+
+        PluginManager pluginManager = new PluginManager(config);
+
+        String err = tapSystemErrNormalized(() -> pluginManager.downloadPlugins(Collections.emptyList()));
+
+        assertThat(err).doesNotContain("Downloading");
     }
 
     @Test
