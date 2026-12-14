@@ -55,10 +55,14 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.jar.JarFile;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -67,6 +71,8 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.io.filefilter.WildcardFileFilter;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.http.HttpEntity;
+import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
@@ -78,13 +84,16 @@ import org.apache.http.client.config.CookieSpecs;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.protocol.HttpClientContext;
+import org.apache.http.client.utils.HttpClientUtils;
 import org.apache.http.client.utils.URIBuilder;
+import org.apache.http.entity.ContentType;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.client.BasicResponseHandler;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.DefaultHttpRequestRetryHandler;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.impl.conn.PoolingHttpClientConnectionManager;
+import org.apache.http.util.EntityUtils;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -129,6 +138,23 @@ public class PluginManager implements Closeable {
 
     private static final int DEFAULT_MAX_RETRIES = 3;
     private static final String MIRROR_FALLBACK_BASE_URL = "https://archives.jenkins.io/";
+    static final int MIRROR_LIST_TIMEOUT_MILLIS = 5000;
+    private static final ScheduledThreadPoolExecutor MIRROR_LIST_DEADLINES = createMirrorListDeadlines();
+    private static final Pattern MIRROR_ROW = Pattern.compile("<tr[^>]*>(.*?)</tr>", Pattern.DOTALL);
+    private static final Pattern MIRROR_CELL = Pattern.compile("<td[^>]*>(.*?)</td>", Pattern.DOTALL);
+    private static final Pattern MIRROR_LINK = Pattern.compile("<a\\s[^>]*href=\"([^\"]*)\"");
+    private static final Pattern MIRROR_CLIENT_LOCATION =
+            Pattern.compile("We believe you are near (.*?) and have selected mirrors", Pattern.DOTALL);
+
+    private static ScheduledThreadPoolExecutor createMirrorListDeadlines() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "mirror-list-deadline");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
 
     @SuppressFBWarnings(value = "PATH_TRAVERSAL_IN", justification = "we want the user to be able to specify a path")
     public PluginManager(Config cfg) {
@@ -1347,6 +1373,9 @@ public class PluginManager implements Closeable {
             return true;
         }
         String pluginDownloadUrl = getPluginDownloadUrl(plugin);
+        if (verbose && StringUtils.isEmpty(plugin.getUrl()) && StringUtils.isEmpty(plugin.getGroupId())) {
+            logMirrorList(pluginDownloadUrl, plugin);
+        }
         boolean successfulDownload = downloadToFile(pluginDownloadUrl, plugin, location);
         if (successfulDownload && location == null) {
             logMessage(String.format("%s downloaded successfully", plugin.getName()));
@@ -1397,6 +1426,114 @@ public class PluginManager implements Closeable {
         }
         logVerbose(String.format("Will use url: %s to download %s plugin", urlString, plugin.getName()));
         return urlString;
+    }
+
+    /**
+     * Logs the mirrors that the download site suggests for a plugin, as listed by its {@code ?mirrorlist} page.
+     * Only download sites that support the {@code ?mirrorlist} page (such as get.jenkins.io) return a list.
+     * Failures are logged and otherwise ignored, so they never affect the plugin download.
+     *
+     * @param urlString url the plugin will be downloaded from
+     * @param plugin    plugin that will be downloaded
+     */
+    @SuppressFBWarnings(value = "HTTP_PARAMETER_POLLUTION", justification = "the url is the plugin download url")
+    void logMirrorList(String urlString, Plugin plugin) {
+        if (!urlString.startsWith("http://") && !urlString.startsWith("https://")) {
+            return;
+        }
+        String mirrorListUrl = urlString + (urlString.contains("?") ? "&" : "?") + "mirrorlist";
+        HttpClientContext context = HttpClientContext.create();
+        CredentialsProvider credentialsProvider = getCredentialsProvider();
+        if (credentialsProvider != null) {
+            context.setCredentialsProvider(credentialsProvider);
+        }
+        HttpGet httpGet = new HttpGet(mirrorListUrl);
+        // the mirror list is only diagnostic output, so a slow server must not hold up the plugin download
+        httpGet.setConfig(RequestConfig.custom()
+                .setCookieSpec(CookieSpecs.STANDARD)
+                .setConnectTimeout(MIRROR_LIST_TIMEOUT_MILLIS)
+                .setConnectionRequestTimeout(MIRROR_LIST_TIMEOUT_MILLIS)
+                .setSocketTimeout(MIRROR_LIST_TIMEOUT_MILLIS)
+                .build());
+        HttpResponse response = null;
+        // the timeouts above only limit waiting, so also abort a response that keeps trickling in past the deadline
+        ScheduledFuture<?> deadline = MIRROR_LIST_DEADLINES.schedule(httpGet::abort, MIRROR_LIST_TIMEOUT_MILLIS,
+                TimeUnit.MILLISECONDS);
+        try {
+            response = getHttpClient().execute(httpGet, context);
+            HttpEntity entity = response.getEntity();
+            ContentType contentType = entity == null ? null : ContentType.get(entity);
+            if (response.getStatusLine().getStatusCode() != HttpStatus.SC_OK || contentType == null
+                    || !ContentType.TEXT_HTML.getMimeType().equalsIgnoreCase(contentType.getMimeType())) {
+                // not a mirror list page, so do not read what may be the plugin file itself
+                httpGet.abort();
+                logVerbose("No mirror list available for " + plugin.getName() + " at " + mirrorListUrl);
+                return;
+            }
+            String mirrors = formatMirrorList(EntityUtils.toString(entity, StandardCharsets.UTF_8));
+            if (mirrors.isEmpty()) {
+                logVerbose("No mirror list available for " + plugin.getName() + " at " + mirrorListUrl);
+            } else {
+                logVerbose("Suggested mirrors for " + plugin.getName() + " (from " + mirrorListUrl + "):"
+                        + System.lineSeparator() + mirrors);
+            }
+        } catch (IOException | RuntimeException e) {
+            logVerbose("Unable to get the mirror list for " + plugin.getName() + " from " + mirrorListUrl + ": "
+                    + e.getMessage());
+        } finally {
+            deadline.cancel(false);
+            HttpClientUtils.closeQuietly(response);
+        }
+    }
+
+    /**
+     * Turns the HTML of a mirrorbits {@code ?mirrorlist} page into one line per mirror, in priority order.
+     *
+     * @param html mirror list page
+     * @return the mirrors, one per line, or an empty string if the page lists no mirrors
+     */
+    static String formatMirrorList(String html) {
+        int start = html.indexOf("<h3>Mirrors</h3>");
+        if (start < 0) {
+            return "";
+        }
+        int end = html.indexOf("</table>", start);
+        String table = end < 0 ? html.substring(start) : html.substring(start, end);
+        StringBuilder mirrors = new StringBuilder();
+        Matcher row = MIRROR_ROW.matcher(table);
+        while (row.find()) {
+            List<String> cells = new ArrayList<>();
+            Matcher cell = MIRROR_CELL.matcher(row.group(1));
+            while (cell.find()) {
+                cells.add(stripHtml(cell.group(1)));
+            }
+            Matcher link = MIRROR_LINK.matcher(row.group(1));
+            if (cells.size() < 3 || !link.find()) {
+                continue;
+            }
+            // columns: rank, name, url, then details such as country, continent, distance and selection
+            mirrors.append(String.format("  %s %s %s", cells.get(0), cells.get(1), link.group(1).replace("&amp;", "&")));
+            List<String> details = cells.subList(3, cells.size()).stream()
+                    .filter(StringUtils::isNotEmpty)
+                    .collect(Collectors.toList());
+            if (!details.isEmpty()) {
+                mirrors.append(" (").append(String.join(", ", details)).append(')');
+            }
+            mirrors.append(System.lineSeparator());
+        }
+        if (mirrors.length() == 0) {
+            return "";
+        }
+        Matcher location = MIRROR_CLIENT_LOCATION.matcher(html);
+        if (location.find()) {
+            mirrors.insert(0, "  Mirrors selected for a client near " + stripHtml(location.group(1))
+                    + System.lineSeparator());
+        }
+        return StringUtils.stripEnd(mirrors.toString(), null);
+    }
+
+    private static String stripHtml(String html) {
+        return html.replaceAll("<[^>]*>", "").replace("&amp;", "&").replaceAll("\\s+", " ").trim();
     }
 
     /**
