@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1747,6 +1748,60 @@ class PluginManagerTest {
         assertThatThrownBy(() -> pluginManagerSpy.resolveDependenciesFromManifest(testPlugin))
         .isInstanceOf(PluginDependencyException.class)
         .hasMessageContaining("does not contain a Jenkins-Version attribute");
+    }
+
+    @Test
+    void resolveDependenciesFromManifestDeletesTempFileWithoutDependencies() {
+        PluginManager pluginManagerSpy = spy(pm);
+        AtomicReference<File> tempFile = captureDownloadedFile(pluginManagerSpy);
+        doReturn(null).when(pluginManagerSpy).getAttributeFromManifest(any(File.class), any(String.class));
+        doReturn("2.401").when(pluginManagerSpy).getAttributeFromManifest(any(File.class), eq("Jenkins-Version"));
+
+        List<Plugin> dependencies =
+                pluginManagerSpy.resolveDependenciesFromManifest(new Plugin("test", "1.0", null, null));
+
+        assertThat(dependencies).isEmpty();
+        assertThat(tempFile.get()).doesNotExist();
+    }
+
+    @Test
+    void resolveDependenciesFromManifestDeletesTempFileOfInvalidPlugin() {
+        PluginManager pluginManagerSpy = spy(pm);
+        AtomicReference<File> tempFile = captureDownloadedFile(pluginManagerSpy);
+        doReturn(null).when(pluginManagerSpy).getAttributeFromManifest(any(File.class), any(String.class));
+
+        Plugin testPlugin = new Plugin("test", "1.0", null, null);
+        assertThatThrownBy(() -> pluginManagerSpy.resolveDependenciesFromManifest(testPlugin))
+                .isInstanceOf(PluginDependencyException.class);
+
+        assertThat(tempFile.get()).doesNotExist();
+    }
+
+    @Test
+    void downloadPluginsDeletesTempDirectory() {
+        File pluginsDir = new File(folder, "plugins");
+        assertThat(pluginsDir.mkdirs()).isTrue();
+        PluginManager pluginManagerSpy = spy(new PluginManager(Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(pluginsDir)
+                .build()));
+        AtomicReference<File> downloadedFile = captureDownloadedFile(pluginManagerSpy);
+
+        pluginManagerSpy.downloadPlugins(singletonList(new Plugin("test", "1.0", null, null)));
+
+        assertThat(new File(pluginsDir, "test.jpi")).exists();
+        assertThat(downloadedFile.get().getParentFile()).doesNotExist();
+    }
+
+    private static AtomicReference<File> captureDownloadedFile(PluginManager pluginManagerSpy) {
+        AtomicReference<File> downloadedFile = new AtomicReference<>();
+        doAnswer(invocation -> {
+            File target = invocation.getArgument(1);
+            Files.write(target.toPath(), new byte[] {1, 2, 3});
+            downloadedFile.set(target);
+            return true;
+        }).when(pluginManagerSpy).downloadPlugin(any(Plugin.class), any(File.class));
+        return downloadedFile;
     }
 
     @Test
