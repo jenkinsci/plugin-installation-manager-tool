@@ -9,7 +9,11 @@ import io.jenkins.tools.pluginmanager.config.Credentials;
 import io.jenkins.tools.pluginmanager.config.Settings;
 import java.io.File;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Base64;
 import java.util.Collections;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -144,6 +148,33 @@ class PluginManagerWiremockTest {
         assertThatCode(() -> skipPm.downloadPlugins(Collections.singletonList(plugin)))
                 .doesNotThrowAnyException();
         assertThat(skipPm.getFailedPlugins()).contains(plugin);
+    }
+
+    @Test
+    void experimentalPluginChecksumIsVerified() throws Exception {
+        byte[] releasedPlugin = "released plugin".getBytes(StandardCharsets.UTF_8);
+        String sha256 = Base64.getEncoder().encodeToString(DigestUtils.sha256(releasedPlugin));
+        archives.stubFor(get("/experimental/update-center.json").willReturn(aResponse().withBody(
+                "{\"plugins\": {\"mailer\": {\"name\": \"mailer\", \"version\": \"2.0-beta-1\","
+                        + " \"requiredCore\": \"2.401\", \"dependencies\": [], \"sha256\": \"" + sha256 + "\"}}}")));
+        PluginManager experimentalPm = new PluginManager(Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(new File(folder, "plugins-experimental"))
+                .withJenkinsUcExperimental(new URL("http://localhost:" + archives.port() + "/experimental/update-center.json"))
+                .withCachePath(newFolder(folder, "junit-experimental").toPath())
+                .build());
+        Plugin plugin = new Plugin("mailer", Plugin.EXPERIMENTAL, null, null);
+
+        experimentalPm.resolveDirectDependencies(plugin);
+
+        assertThat(plugin.getVersion()).hasToString("2.0-beta-1");
+        File released = new File(folder, "released.hpi");
+        Files.write(released.toPath(), releasedPlugin);
+        assertThatCode(() -> experimentalPm.verifyChecksum(plugin, released)).doesNotThrowAnyException();
+        File corrupted = new File(folder, "corrupted.hpi");
+        Files.write(corrupted.toPath(), "corrupted plugin".getBytes(StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> experimentalPm.verifyChecksum(plugin, corrupted))
+                .isInstanceOf(PluginChecksumMismatchException.class);
     }
 
     private static File newFolder(File root, String... subDirs) {
