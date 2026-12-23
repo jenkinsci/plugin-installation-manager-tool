@@ -21,6 +21,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -186,6 +187,7 @@ class CliOptions {
                     "URL output is supported with --list, not --available-updates.");
         }
         return Config.builder()
+                .withPluginFile(getPluginFilePath())
                 .withPlugins(getPlugins())
                 .withPluginDir(getPluginDir())
                 .withCleanPluginsDir(isCleanPluginDir())
@@ -235,6 +237,14 @@ class CliOptions {
             }
         }
         return pluginFile;
+    }
+    private Path getPluginFilePath() {
+        File pluginFile = getPluginFile();
+        if (pluginFile != null) {
+            return pluginFile.toPath();
+        } else {
+            return null;
+        }
     }
 
     /**
