@@ -26,17 +26,17 @@ public class TxtOutputConverter implements PluginOutputConverter {
                     .append(plugin.getVersion());
         }
 
-        if (plugin.getUrl() != null) {
-            builder.append(SEPARATOR)
-                    .append(plugin.getUrl());
-        }
-
         if (plugin.getGroupId() != null) {
             builder.append(SEPARATOR)
                     .append("incrementals;")
                     .append(plugin.getGroupId())
                     .append(";")
                     .append(plugin.getVersion());
+        }
+
+        if (plugin.getUrl() != null) {
+            builder.append(SEPARATOR)
+                    .append(plugin.getUrl());
         }
         return builder.toString();
     }
