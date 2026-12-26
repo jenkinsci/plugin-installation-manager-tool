@@ -199,12 +199,24 @@ class CliOptionsTest {
 
     @Test
     void setupWarTest() throws Exception {
-        String jenkinsWar = this.getClass().getResource("/jenkinstest.war").toString();
+        File jenkinsWar = new File(this.getClass().getResource("/jenkinstest.war").toURI());
 
-        parser.parseArgument("--war", jenkinsWar);
+        parser.parseArgument("--war", jenkinsWar.toString());
 
         Config cfg = options.setup();
-        assertThat(cfg.getJenkinsWar()).isEqualTo(jenkinsWar);
+        assertThat(cfg.getJenkinsWar()).isEqualTo(jenkinsWar.toString());
+    }
+
+    @Test
+    void setupWarFileUriTest() throws Exception {
+        // the space is escaped in the URI, so removing the "file:" prefix is not enough to get the path
+        File jenkinsWar = newFile(temporaryFolder, "jenkins test.war");
+        FileUtils.copyURLToFile(this.getClass().getResource("/jenkinstest.war"), jenkinsWar);
+
+        parser.parseArgument("--war", jenkinsWar.toURI().toString());
+
+        Config cfg = options.setup();
+        assertThat(cfg.getJenkinsWar()).isEqualTo(jenkinsWar.toString());
     }
 
     @Test

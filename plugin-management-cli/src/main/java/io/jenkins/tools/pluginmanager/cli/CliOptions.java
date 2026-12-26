@@ -300,7 +300,7 @@ class CliOptions {
                 throw new PluginInputException("Jenkins war file does not exist " + jenkinsWarFile);
             }
             logVerbose("Will use war file: " + jenkinsWarFile);
-            return jenkinsWarFile;
+            return warFile.toString();
         }
     }
 
