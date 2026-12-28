@@ -11,7 +11,7 @@ docker-commons:1.21
 docker-workflow:1.29
 echarts-api:6.1.0-1392.v4a_7d145e6d11
 email-ext:2096.vb_ed60b_4f19a_5
-extended-read-permission:3.2
+extended-read-permission:92.v1b_f0c20b_75db_
 favorite:2.299.v68e4075cf9e9
 filesystem_scm:2.1
 git-client:3.13.1
