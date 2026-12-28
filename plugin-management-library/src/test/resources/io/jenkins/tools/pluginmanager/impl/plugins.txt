@@ -8,7 +8,7 @@ code-coverage-api:4.99.0
 configuration-as-code:2166.v72b_0b_61a_8482
 data-tables-api:2.3.8-1684.v7368a_707ffd9
 docker-commons:1.21
-docker-workflow:1.29
+docker-workflow:711.v9a_769b_0e1007
 echarts-api:6.1.0-1392.v4a_7d145e6d11
 email-ext:2096.vb_ed60b_4f19a_5
 extended-read-permission:3.2
