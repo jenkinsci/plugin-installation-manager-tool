@@ -787,6 +787,12 @@ public class PluginManager implements Closeable {
                 }
             }
         }
+
+        // Files of skipped plugins are kept, the log refers to them
+        String[] remainingFiles = downloadsTmpDir.list();
+        if (remainingFiles != null && remainingFiles.length == 0) {
+            deleteTemporaryFile(downloadsTmpDir);
+        }
     }
 
     @SuppressFBWarnings("PATH_TRAVERSAL_IN")
@@ -1095,13 +1101,13 @@ public class PluginManager implements Closeable {
     public List<Plugin> resolveDependenciesFromManifest(Plugin plugin) {
         // TODO(oleg_nenashev): refactor to use ManifestTools. This logic not only resolves dependencies, but also modifies the plugin's metadata
         List<Plugin> dependentPlugins = new ArrayList<>();
+        File tempFile = null;
         try {
-            File tempFile = Files.createTempFile(FilenameUtils.getName(plugin.getName()), ".jpi").toFile();
+            tempFile = Files.createTempFile(FilenameUtils.getName(plugin.getName()), ".jpi").toFile();
             logVerbose(
                     String.format("%nResolving dependencies of %s by downloading plugin to temp file %s and parsing " +
                             "MANIFEST.MF", plugin.getName(), tempFile.toString()));
             if (!downloadPlugin(plugin, tempFile)) {
-                Files.deleteIfExists(tempFile.toPath());
                 String message;
                 if (StringUtils.isNotEmpty(plugin.getUrl())) {
                     message = "was not found at " + plugin.getUrl();
@@ -1143,12 +1149,25 @@ public class PluginManager implements Closeable {
                                     .map(p -> p.getName() + " " + p.getVersion())
                                     .collect(Collectors.joining("\n")));
 
-            Files.delete(tempFile.toPath());
             return dependentPlugins;
         } catch (IOException e) {
             logMessage(String.format("Unable to resolve dependencies for %s", plugin.getName()));
             logOutput.printVerboseStacktrace(e);
             return dependentPlugins;
+        } finally {
+            deleteTemporaryFile(tempFile);
+        }
+    }
+
+    private void deleteTemporaryFile(@CheckForNull File file) {
+        if (file == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(file.toPath());
+        } catch (IOException e) {
+            logVerbose("Unable to delete temporary file " + file);
+            logOutput.printVerboseStacktrace(e);
         }
     }
 
