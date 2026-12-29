@@ -1055,6 +1055,12 @@ public class PluginManager implements Closeable {
             //plugin version is latest or experimental
             String version = pluginInfo.getString("version");
             plugin.setVersion(new VersionNumber(version));
+            String hashKey = getHashFunction().toString();
+            if (pluginInfo.has(hashKey)) {
+                String checksum = pluginInfo.getString(hashKey);
+                logVerbose("Setting checksum for: " + plugin.getName() + " to " + checksum);
+                plugin.setChecksum(checksum);
+            }
             return (JSONArray) pluginInfo.get("dependencies");
         }
         return null;
