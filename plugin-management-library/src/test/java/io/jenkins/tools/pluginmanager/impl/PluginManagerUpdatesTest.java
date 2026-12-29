@@ -43,6 +43,22 @@ class PluginManagerUpdatesTest {
     }
 
     @Test
+    void updateResolvesPluginIdRegardlessOfCase() {
+        List<Plugin> latestVersionsOfPlugins = pm.getLatestVersionsOfPlugins(singletonList(plugin("MAILER", "1.31")));
+
+        assertThat(latestVersionsOfPlugins)
+                .containsExactly(plugin("mailer", "1.32.1"));
+    }
+
+    @Test
+    void updateResolvesExperimentalOnlyPluginIdRegardlessOfCase() {
+        List<Plugin> latestVersionsOfPlugins = pm.getLatestVersionsOfPlugins(singletonList(plugin("HELP-EDITOR", "0.1-beta-1")));
+
+        assertThat(latestVersionsOfPlugins)
+                .containsExactly(plugin("help-editor", "0.1-beta-2"));
+    }
+
+    @Test
     void latestIsNotUpdated() {
         List<Plugin> latestVersionsOfPlugins = pm.getLatestVersionsOfPlugins(singletonList(plugin("mailer", null)));
 
