@@ -2060,6 +2060,41 @@ class PluginManagerTest {
     }
 
     @Test
+    void resolveRecursiveDependenciesWithBomVersions() {
+        Config config = Config.builder()
+                .withJenkinsWar(Settings.DEFAULT_WAR)
+                .withPluginDir(new File(folder, "plugins"))
+                .withUseLatestAll(true)
+                .withBomVersions(Map.of(
+                        "managed", new VersionNumber("1.4"),
+                        "outdated", new VersionNumber("1.2")))
+                .build();
+
+        PluginManager manager = spy(new PluginManager(config));
+        doReturn(new ArrayList<Plugin>()).when(manager).resolveDirectDependencies(any(Plugin.class));
+
+        Plugin managed = new Plugin("managed", "1.3", null, null);
+        Plugin unmanaged = new Plugin("unmanaged", "1.3", null, null);
+        Plugin outdated = new Plugin("outdated", "1.3", null, null);
+        Plugin root = new Plugin("root", "1.0", null, null);
+        root.setDependencies(Arrays.asList(managed, unmanaged, outdated));
+
+        doReturn(new VersionNumber("1.5"))
+                .when(manager).getLatestPluginVersion(root, "unmanaged");
+        doReturn(new VersionNumber("1.5"))
+                .when(manager).getLatestPluginVersion(root, "outdated");
+
+        Map<String, Plugin> dependencies = manager.resolveRecursiveDependencies(root);
+
+        assertThat(dependencies.get("managed").getVersion())
+                .isEqualTo(new VersionNumber("1.4"));
+        assertThat(dependencies.get("unmanaged").getVersion())
+                .isEqualTo(new VersionNumber("1.5"));
+        assertThat(dependencies.get("outdated").getVersion())
+                .isEqualTo(new VersionNumber("1.5"));
+    }
+
+    @Test
     void resolveRecursiveDependenciesLatestAllPinnedVsLatest() {
         // Arrange
         Config config = Config.builder()

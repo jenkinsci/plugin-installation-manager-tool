@@ -1291,6 +1291,7 @@ public class PluginManager implements Closeable {
             }
             for (Plugin p : dependency.getDependencies()) {
                 String dependencyName = p.getName();
+                VersionNumber bomVersion = cfg.getBomVersions().get(dependencyName);
                 Plugin pinnedPlugin = topLevelDependencies != null ? topLevelDependencies.get(dependencyName) : null;
 
                 if (pinnedPlugin != null) { // There is a top-level plugin with the same ID
@@ -1310,6 +1311,9 @@ public class PluginManager implements Closeable {
                                         p.getName(), p.getVersion(), pinnedPlugin.getName(), pinnedPlugin.getVersion()));
                         continue;
                     }
+                } else if (bomVersion != null && !bomVersion.isOlderThan(p.getVersion())) {
+                    p.setVersion(bomVersion);
+                    p.setLatest(false);
                 } else if (useLatestSpecified && dependency.isLatest() || useLatestAll) {
                     try {
                         VersionNumber latestPluginVersion = getLatestPluginVersion(dependency, p.getName());
