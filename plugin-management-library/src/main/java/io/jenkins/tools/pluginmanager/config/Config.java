@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Configuration for the plugin installation manager tool.
@@ -53,6 +54,7 @@ public class Config {
     private final boolean doDownload;
     private final boolean useLatestSpecified;
     private final boolean useLatestAll;
+    private final Map<String, VersionNumber> bomVersions;
     private final boolean skipFailedPlugins;
     @NonNull
     private final OutputFormat outputFormat;
@@ -80,6 +82,7 @@ public class Config {
             boolean doDownload,
             boolean useLatestSpecified,
             boolean useLatestAll,
+            Map<String, VersionNumber> bomVersions,
             boolean skipFailedPlugins,
             OutputFormat outputFormat,
             HashFunction hashFunction,
@@ -105,6 +108,7 @@ public class Config {
         this.doDownload = doDownload;
         this.useLatestSpecified = useLatestSpecified;
         this.useLatestAll = useLatestAll;
+        this.bomVersions = Map.copyOf(bomVersions);
         this.skipFailedPlugins = skipFailedPlugins;
         this.outputFormat = outputFormat;
         this.credentials = credentials;
@@ -200,6 +204,10 @@ public class Config {
 
     public boolean isUseLatestAll() { return useLatestAll; }
 
+    public Map<String, VersionNumber> getBomVersions() {
+        return bomVersions;
+    }
+
     public boolean isSkipFailedPlugins() {
         return skipFailedPlugins;
     }
@@ -250,6 +258,7 @@ public class Config {
         private boolean doDownload;
         private boolean useLatestSpecified;
         private boolean useLatestAll;
+        private Map<String, VersionNumber> bomVersions = Collections.emptyMap();
         private boolean skipFailedPlugins;
         private OutputFormat outputFormat = OutputFormat.STDOUT;
         private List<Credentials> credentials = Collections.emptyList();
@@ -365,6 +374,11 @@ public class Config {
             return this;
         }
 
+        public Builder withBomVersions(Map<String, VersionNumber> bomVersions) {
+            this.bomVersions = Map.copyOf(bomVersions);
+            return this;
+        }
+
         public Builder withSkipFailedPlugins(boolean skipFailedPlugins) {
             this.skipFailedPlugins = skipFailedPlugins;
             return this;
@@ -417,6 +431,7 @@ public class Config {
                     doDownload,
                     useLatestSpecified,
                     useLatestAll,
+                    bomVersions,
                     skipFailedPlugins,
                     outputFormat,
                     hashFunction,

@@ -12,6 +12,7 @@ import io.jenkins.tools.pluginmanager.config.PluginInputException;
 import io.jenkins.tools.pluginmanager.config.Settings;
 import io.jenkins.tools.pluginmanager.impl.Plugin;
 import io.jenkins.tools.pluginmanager.parsers.TxtOutputConverter;
+import io.jenkins.tools.pluginmanager.util.BomParser;
 import io.jenkins.tools.pluginmanager.util.PluginListParser;
 import java.io.File;
 import java.io.IOException;
@@ -41,6 +42,12 @@ class CliOptions {
     @Option(name = "--plugin-file", aliases = {"-f"}, usage = "Path to plugins.txt or plugins.yaml file",
             handler = FileOptionHandler.class)
     private File pluginFile;
+
+    @Option(name = "--plugin-bom",
+            usage = "Path to an effective Maven BOM POM for dependency versions",
+            handler = FileOptionHandler.class)
+    private File pluginBom;
+
     private List<String> txtUpdateLines;
     private int cliPluginCount;
 
@@ -207,6 +214,9 @@ class CliOptions {
                 .withDoDownload(!isNoDownload())
                 .withUseLatestSpecified(isUseLatestSpecified())
                 .withUseLatestAll(isUseLatestAll())
+                .withBomVersions(pluginBom == null
+                        ? Collections.emptyMap()
+                        : BomParser.parse(pluginBom.toPath()))
                 .withSkipFailedPlugins(isSkipFailedPlugins())
                 .withCredentials(getCredentials())
                 .withHashFunction(getHashFunction())

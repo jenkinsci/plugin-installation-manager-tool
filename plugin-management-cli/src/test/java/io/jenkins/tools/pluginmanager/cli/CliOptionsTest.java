@@ -63,6 +63,41 @@ class CliOptionsTest {
                 .containsExactly("# mail plugins", "mailer:2");
     }
 
+    @Test
+    void setupWithBomVersions() throws Exception {
+        File bom = new File(temporaryFolder, "bom.xml");
+        String xml = "<project><dependencyManagement><dependencies>"
+                + "<dependency><artifactId>git</artifactId>"
+                + "<version>5.8.0</version></dependency>"
+                + "</dependencies></dependencyManagement></project>";
+
+        FileUtils.writeStringToFile(bom, xml, UTF_8);
+
+        parser.parseArgument("--plugin-bom", bom.getPath());
+
+        Config config = options.setup();
+
+        assertThat(config.getBomVersions())
+                .containsEntry("git", new VersionNumber("5.8.0"));
+    }
+
+    @Test
+    void setupWithoutBomVersions() throws Exception {
+        parser.parseArgument();
+
+        assertThat(options.setup().getBomVersions()).isEmpty();
+    }
+
+    @Test
+    void setupWithMissingBomFile() throws Exception {
+        File bom = new File(temporaryFolder, "missing.xml");
+
+        parser.parseArgument("--plugin-bom", bom.getPath());
+
+        assertThatThrownBy(options::setup)
+                .isInstanceOf(PluginInputException.class);
+    }
+
     @BeforeEach
     void createParser() {
         options = new CliOptions();
